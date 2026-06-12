@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<!--
+  ============================================================================
+  FLEX STORE — E-commerce premium sneakers & habillement (concept 2026)
+  Fichier unique autonome : Tailwind CSS (CDN) + Alpine.js (CDN)
+  Panier / wishlist / thème : localStorage · Routing par hash (#/...)
+  Pages : #/ (home) · #/catalogue · #/produit/ID · #/favoris · #/checkout
+  ============================================================================
+-->
+<html lang="fr" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FLEX STORE — Sneakers & habillement premium</title>
+  <meta name="description" content="FLEX STORE : sneakers et vêtements premium. Livraison express 24 h, retours 30 jours, paiement sécurisé. Drops exclusifs chaque mois." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="FLEX STORE — Conçu pour la ville." />
+  <meta property="og:description" content="Sneakers & habillement premium. Drops exclusifs, livraison express." />
+  <meta property="og:image" content="https://images.unsplash.com/photo-1552346154-21d32810aba3?w=1200&q=80" />
+  <meta name="theme-color" content="#FAFAF7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0B0B0C" media="(prefers-color-scheme: dark)" />
+
+  <!-- Polices : Satoshi (Fontshare) + Inter (Google) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://api.fontshare.com" />
+  <link rel="preconnect" href="https://images.unsplash.com" />
+  <link rel="preload" as="image" href="https://images.unsplash.com/photo-1552346154-21d32810aba3?w=1600&q=80" />
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@500,700,900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Satoshi', 'Inter', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            onyx: '#0B0B0C', graphite: '#1C1C1E', carbon: '#242427',
+            bone: '#FAFAF7', sand: '#E9E4DA', stone2: '#F4F2EE',
+            solar: '#FF4D00', solarsoft: '#FF6A26',
+            ruby: '#9B1B1B', // rouge foncé du logo
+          },
+          maxWidth: { shell: '80rem' },
+        }
+      }
+    }
+  </script>
+  <style>
+    html { -webkit-font-smoothing: antialiased; }
+    body { font-family: Inter, system-ui, sans-serif; }
+    [x-cloak] { display: none !important; }
+
+    /* Apparition au scroll (IntersectionObserver ajoute .in) */
+    .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s cubic-bezier(.22,1,.36,1), transform .7s cubic-bezier(.22,1,.36,1); }
+    .reveal.in { opacity: 1; transform: none; }
+
+    /* Hero : zoom très lent */
+    @keyframes kenburns { from { transform: scale(1); } to { transform: scale(1.08); } }
+    .kenburns { animation: kenburns 18s ease-out forwards; }
+
+    /* Bande défilante */
+    @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+    .marquee { animation: marquee 28s linear infinite; }
+
+    /* Pop du badge panier */
+    @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.5); } 100% { transform: scale(1); } }
+    .pop { animation: pop .45s cubic-bezier(.34,1.56,.64,1); }
+
+    /* Carte produit : fondu croisé des 2 images + quick-add qui glisse */
+    .card-img-b { opacity: 0; transition: opacity .5s ease; }
+    .pcard:hover .card-img-b { opacity: 1; }
+    .pcard .qadd { transform: translateY(110%); transition: transform .35s cubic-bezier(.22,1,.36,1); }
+    .pcard:hover .qadd, .pcard:focus-within .qadd { transform: translateY(0); }
+    .pcard img { transition: transform .6s cubic-bezier(.22,1,.36,1); }
+    .pcard:hover img { transform: scale(1.04); }
+
+    /* Zoom PDP */
+    .zoomwrap { overflow: hidden; cursor: zoom-in; }
+    .zoomwrap img { transition: transform .25s ease; }
+    .zoomwrap:hover img { transform: scale(2); }
+
+    .scrollbar-none { scrollbar-width: none; } .scrollbar-none::-webkit-scrollbar { display: none; }
+    .hairline { border-width: 1px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; transition: none; }
+      .kenburns, .marquee, .pop { animation: none !important; }
+      html { scroll-behavior: auto; }
+    }
+  </style>
+
+  <!-- Anti-flash : applique le thème sombre avant le premier rendu -->
+  <script>
+    if (localStorage.getItem('flex.dark') === '1' ||
+        (!localStorage.getItem('flex.dark') && matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+  <script type="application/ld+json">
+  { "@context": "https://schema.org", "@type": "Organization",
+    "name": "FLEX STORE", "description": "Sneakers et habillement premium.",
+    "sameAs": ["https://instagram.com/flexstore", "https://tiktok.com/@flexstore"] }
+  </script>
+</head>
+<body x-data="shop()" x-init="init()" :class="dark ? 'dark' : ''"
+      class="bg-bone text-onyx dark:bg-onyx dark:text-bone min-h-screen"
+      x-cloak @keydown.escape.window="searchOpen=false; drawerOpen=false; megaOpen=null; sizeGuide=false; compareOpen=false">
+
+  <!-- ===== Barre d'annonce ===== -->
+  <div class="bg-onyx dark:bg-graphite text-bone/80 text-[11px] tracking-wide text-center py-1.5 px-4">
+    <span x-text="annonces[annonceIdx]"></span>
+  </div>
+
+  <!-- ===== Header sticky ===== -->
+  <header class="sticky top-0 z-40 bg-bone/90 dark:bg-onyx/90 backdrop-blur border-b border-onyx/10 dark:border-bone/10"
+          @mouseleave="megaOpen=null">
+    <div class="max-w-shell mx-auto px-4 sm:px-6 flex items-center justify-between h-14">
+      <a href="#/" class="select-none flex items-center" aria-label="FLEXSTORE — Accueil">
+        <svg viewBox="203 124 194 51" class="h-8 w-auto" role="img" aria-label="FLEXSTORE">
+          <g font-family="'Bodoni MT', Didot, Georgia, 'Times New Roman', serif" font-weight="700" transform="translate(300 0) scale(0.616 1) translate(-300 0)">
+            <text x="167" y="172" font-size="64" text-anchor="middle" fill="currentColor">F</text>
+            <text x="206" y="170" font-size="56" text-anchor="middle" fill="currentColor">L</text>
+            <text x="241" y="167" font-size="49" text-anchor="middle" fill="currentColor">E</text>
+            <text x="272" y="165" font-size="44" text-anchor="middle" fill="currentColor">X</text>
+            <text x="300" y="164" font-size="41" text-anchor="middle" fill="#d40000">S</text>
+            <text x="328" y="165" font-size="44" text-anchor="middle" fill="#d40000">T</text>
+            <text x="359" y="167" font-size="49" text-anchor="middle" fill="#d40000">O</text>
+            <text x="394" y="170" font-size="56" text-anchor="middle" fill="#d40000">R</text>
+            <text x="433" y="172" font-size="64" text-anchor="middle" fill="#d40000">E</text>
+          </g>
+        </svg>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-7 text-[13px] font-medium h-full" aria-label="Navigation principale">
+        <template x-for="m in menu" :key="m.key">
+          <button class="h-14 border-b-2 transition-colors"
+                  :class="megaOpen===m.key ? 'border-solar text-solar' : 'border-transparent hover:text-solar'"
+                  @mouseenter="megaOpen=m.key" @click="megaOpen = megaOpen===m.key ? null : m.key"
+                  x-text="m.label" :aria-expanded="megaOpen===m.key"></button>
+        </template>
+        <a href="#/catalogue?promo=1" class="text-solar hover:underline underline-offset-4">Promos</a>
+      </nav>
+
+      <div class="flex items-center gap-1.5">
+        <button @click="searchOpen=true; $nextTick(()=>$refs.searchInput.focus())" aria-label="Rechercher"
+                class="p-2 rounded-full hover:bg-onyx/5 dark:hover:bg-bone/10 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </button>
+        <button @click="dark=!dark; persistTheme()" aria-label="Basculer le thème"
+                class="p-2 rounded-full hover:bg-onyx/5 dark:hover:bg-bone/10 transition">
+          <svg x-show="!dark" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          <svg x-show="dark" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+        <a href="#/favoris" aria-label="Favoris" class="relative p-2 rounded-full hover:bg-onyx/5 dark:hover:bg-bone/10 transition">
+          <svg class="w-5 h-5" :class="wishlist.length && 'text-solar'" :fill="wishlist.length ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 2-3 2-4.5A4.5 4.5 0 0 0 16.5 5c-1.7 0-3.2.8-4.5 2.5C10.7 5.8 9.2 5 7.5 5A4.5 4.5 0 0 0 3 9.5C3 11 3.5 12.5 5 14l7 7Z"/></svg>
+        </a>
+        <button @click="drawerOpen=true" aria-label="Ouvrir le panier" class="relative p-2 rounded-full hover:bg-onyx/5 dark:hover:bg-bone/10 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/></svg>
+          <span x-show="cartCount()>0" x-ref="cartBadge" aria-live="polite"
+                class="absolute -top-0.5 -right-0.5 bg-solar text-white text-[10px] font-semibold w-4.5 h-4.5 min-w-[18px] min-h-[18px] rounded-full flex items-center justify-center"
+                x-text="cartCount()"></span>
+        </button>
+        <button class="md:hidden p-2" @click="mobileNav=!mobileNav" aria-label="Menu">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mega menu -->
+    <div x-show="megaOpen" x-transition.opacity.duration.200ms
+         class="hidden md:block absolute inset-x-0 top-14 bg-bone dark:bg-graphite border-b border-onyx/10 dark:border-bone/10 shadow-2xl shadow-onyx/10">
+      <template x-for="m in menu" :key="'mm'+m.key">
+        <div x-show="megaOpen===m.key" class="max-w-shell mx-auto px-6 py-8 grid grid-cols-4 gap-8">
+          <template x-for="col in m.cols" :key="col.t">
+            <div>
+              <p class="text-[11px] uppercase tracking-widest text-onyx/40 dark:text-bone/40 mb-3" x-text="col.t"></p>
+              <ul class="space-y-2">
+                <template x-for="l in col.links" :key="l.t">
+                  <li><a :href="l.h" @click="megaOpen=null" class="text-sm hover:text-solar transition" x-text="l.t"></a></li>
+                </template>
+              </ul>
+            </div>
+          </template>
+          <a :href="'#/produit/'+m.featured" @click="megaOpen=null" class="block group">
+            <div class="rounded-2xl overflow-hidden bg-stone2 dark:bg-carbon aspect-[4/3]">
+              <img :src="prodById(m.featured)?.img[0]" :alt="prodById(m.featured)?.name" loading="lazy"
+                   class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+            </div>
+            <p class="mt-2 text-sm font-medium">À la une : <span x-text="prodById(m.featured)?.name"></span></p>
+            <p class="text-xs text-solar">Découvrir →</p>
+          </a>
+        </div>
+      </template>
+    </div>
+
+    <!-- Nav mobile -->
+    <nav x-show="mobileNav" x-transition class="md:hidden border-t border-onyx/10 dark:border-bone/10 px-6 py-4 space-y-3 text-sm font-medium bg-bone dark:bg-onyx">
+      <a href="#/catalogue?cat=sneakers" @click="mobileNav=false" class="block">Sneakers</a>
+      <a href="#/catalogue?cat=vetements" @click="mobileNav=false" class="block">Vêtements</a>
+      <a href="#/catalogue" @click="mobileNav=false" class="block">Tout le catalogue</a>
+      <a href="#/catalogue?promo=1" @click="mobileNav=false" class="block text-solar">Promos</a>
+    </nav>
+  </header>
+
+  <!-- ===== Recherche intelligente (overlay) ===== -->
+  <div x-show="searchOpen" x-transition.opacity.duration.200ms class="fixed inset-0 z-50 bg-onyx/60 backdrop-blur-sm" @click.self="searchOpen=false" role="dialog" aria-label="Recherche">
+    <div class="max-w-2xl mx-auto mt-[12vh] px-4" x-show="searchOpen" x-transition:enter="transition duration-300" x-transition:enter-start="opacity-0 -translate-y-4" x-transition:enter-end="opacity-100 translate-y-0">
+      <div class="bg-bone dark:bg-graphite rounded-2xl shadow-2xl overflow-hidden">
+        <div class="flex items-center gap-3 px-5 border-b border-onyx/10 dark:border-bone/10">
+          <svg class="w-5 h-5 text-onyx/40 dark:text-bone/40" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input x-ref="searchInput" x-model="query" type="search" placeholder="Essaie « sneakers blanches pour l'été »…"
+                 class="w-full py-4 bg-transparent outline-none text-base placeholder:text-onyx/35 dark:placeholder:text-bone/35" aria-label="Rechercher un produit" />
+          <button @click="searchOpen=false" class="text-xs text-onyx/40 dark:text-bone/40 border border-onyx/15 dark:border-bone/15 rounded px-1.5 py-0.5">ESC</button>
+        </div>
+        <div class="max-h-[50vh] overflow-y-auto p-3">
+          <template x-if="!query">
+            <div class="px-2 py-1">
+              <p class="text-[11px] uppercase tracking-widest text-onyx/40 dark:text-bone/40 mb-2">Recherches populaires</p>
+              <div class="flex flex-wrap gap-2">
+                <template x-for="s in ['running', 'blanc', 'hoodie', 'édition limitée', 'cargo']" :key="s">
+                  <button @click="query=s" class="text-xs px-3 py-1.5 rounded-full bg-onyx/5 dark:bg-bone/10 hover:bg-solar hover:text-white transition" x-text="s"></button>
+                </template>
+              </div>
+            </div>
+          </template>
+          <template x-for="p in searchResults()" :key="'s'+p.id">
+            <a :href="'#/produit/'+p.id" @click="searchOpen=false; query=''"
+               class="flex items-center gap-4 p-2 rounded-xl hover:bg-onyx/5 dark:hover:bg-bone/10 transition">
+              <img :src="p.img[0]" :alt="''" class="w-14 h-14 rounded-lg object-cover bg-stone2 dark:bg-carbon" loading="lazy" />
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium truncate" x-text="p.name"></p>
+                <p class="text-xs text-onyx/50 dark:text-bone/50" x-text="p.tagline"></p>
+              </div>
+              <span class="text-sm font-display font-bold" x-text="fmt(p.price)"></span>
+            </a>
+          </template>
+          <p x-show="query && !searchResults().length" class="p-4 text-sm text-onyx/50 dark:text-bone/50">Aucun résultat — essaie « runner », « hoodie », « veste »…</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <main id="contenu">
+  <!-- ============================ HOME ============================ -->
+  <section x-show="route==='home'">
+    <!-- Hero plein écran -->
+    <div class="relative h-[88vh] min-h-[540px] overflow-hidden bg-onyx text-bone">
+      <img src="https://images.unsplash.com/photo-1552346154-21d32810aba3?w=1600&q=80" alt="Sneakers FLEX STORE en mouvement dans la rue"
+           class="kenburns absolute inset-0 w-full h-full object-cover opacity-60" fetchpriority="high" />
+      <div class="absolute inset-0 bg-gradient-to-t from-onyx via-onyx/30 to-transparent"></div>
+      <div class="relative max-w-shell mx-auto px-6 h-full flex flex-col justify-end pb-20">
+        <p class="reveal text-solar text-xs tracking-[0.2em] uppercase mb-4">Drop 07 · édition limitée</p>
+        <h1 class="reveal font-display font-black leading-[0.95] tracking-tight text-[13vw] sm:text-7xl lg:text-8xl max-w-4xl">
+          Conçu pour la ville.<br/>Taillé pour la nuit.
+        </h1>
+        <p class="reveal mt-5 max-w-md text-bone/70 text-sm sm:text-base">La nouvelle collection FLEX : sneakers et pièces techniques, recyclées à 78 %, pensées pour durer.</p>
+        <div class="reveal mt-8 flex flex-wrap gap-3">
+          <a href="#/catalogue?cat=sneakers" class="bg-solar hover:bg-solarsoft text-white font-semibold text-sm px-8 py-4 rounded-full transition active:scale-95">Découvrir le drop</a>
+          <a href="#/catalogue" class="border border-bone/30 hover:border-bone text-bone font-medium text-sm px-8 py-4 rounded-full transition active:scale-95">Tout le catalogue</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bande défilante preuve sociale -->
+    <div class="border-b border-onyx/10 dark:border-bone/10 py-4 overflow-hidden" aria-hidden="true">
+      <div class="marquee flex gap-12 whitespace-nowrap text-xs tracking-[0.18em] uppercase text-onyx/40 dark:text-bone/40 w-max">
+        <template x-for="i in 2">
+          <div class="flex gap-12">
+            <span>★ 4,9/5 — 12 480 avis vérifiés</span><span>Livraison express 24 h</span><span>Retours gratuits 30 jours</span>
+            <span>Vu dans Hypebeast · GQ · Sneaker News</span><span>Paiement sécurisé</span><span>Drops exclusifs chaque mois</span>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Tendances -->
+    <div class="max-w-shell mx-auto px-4 sm:px-6 pt-14">
+      <div class="reveal flex items-end justify-between mb-6">
+        <div>
+          <h2 class="font-display font-bold text-2xl sm:text-3xl tracking-tight">Tendances en ce moment</h2>
+          <p class="text-sm text-onyx/50 dark:text-bone/50 mt-1">Ce que la communauté FLEX porte cette semaine.</p>
+        </div>
+        <a href="#/catalogue" class="text-sm font-medium text-solar hover:underline underline-offset-4 shrink-0">Tout voir →</a>
+      </div>
+      <div class="flex gap-4 overflow-x-auto scrollbar-none pb-2 -mx-4 px-4 snap-x">
+        <template x-for="p in trending()" :key="'t'+p.id">
+          <div class="w-[240px] sm:w-[270px] shrink-0 snap-start"><div x-html="cardHtml(p)"></div></div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Personnalisé pour toi -->
+    <div class="max-w-shell mx-auto px-4 sm:px-6 pt-14">
+      <div class="reveal flex items-end justify-between mb-6">
+        <div>
+          <h2 class="font-display font-bold text-2xl sm:text-3xl tracking-tight">Personnalisé pour toi</h2>
+          <p class="text-sm text-onyx/50 dark:text-bone/50 mt-1" x-text="viewed.length ? 'Basé sur les articles que tu as consultés.' : 'Notre sélection pour commencer — elle s\'affine à chaque visite.'"></p>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <template x-for="p in recos()" :key="'r'+p.id">
+          <div x-html="cardHtml(p)"></div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Catégories bento -->
+    <div class="max-w-shell mx-auto px-4 sm:px-6 pt-16">
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-4 md:h-[440px]">
+        <a href="#/catalogue?cat=sneakers" class="reveal group relative rounded-3xl overflow-hidden md:row-span-2 col-span-2 md:col-span-1 h-52 md:h-auto">
+          <img src="https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800&q=80" alt="Sneakers" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-700" />
+          <div class="absolute inset-0 bg-gradient-to-t from-onyx/80 to-transparent"></div>
+          <div class="absolute bottom-5 left-5 text-bone"><p class="font-display font-bold text-2xl">Sneakers</p><p class="text-xs text-bone/70">Running · Court · Lifestyle</p></div>
+        </a>
+        <a href="#/catalogue?cat=vetements" class="reveal group relative rounded-3xl overflow-hidden h-52 md:h-auto">
+          <img src="https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=800&q=80" alt="Vêtements" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-700" />
+          <div class="absolute inset-0 bg-gradient-to-t from-onyx/80 to-transparent"></div>
+          <div class="absolute bottom-5 left-5 text-bone"><p class="font-display font-bold text-2xl">Vêtements</p><p class="text-xs text-bone/70">Hoodies · Tees · Vestes</p></div>
+        </a>
+        <a href="#/catalogue?promo=1" class="reveal group relative rounded-3xl overflow-hidden h-52 md:h-auto bg-solar">
+          <div class="absolute inset-0 flex flex-col justify-end p-5 text-white">
+            <p class="font-display font-black text-4xl leading-none">−30 %</p>
+            <p class="font-display font-bold text-xl mt-1">Dernière chance</p>
+            <p class="text-xs text-white/80 mt-1 group-hover:translate-x-1 transition">Voir les promos →</p>
+          </div>
+        </a>
+        <a href="#/catalogue" class="reveal group relative rounded-3xl overflow-hidden col-span-2 h-52 md:h-auto">
+          <img src="https://images.unsplash.com/photo-1441984904996-e0b6ba687e04?w=1200&q=80" alt="Collection FLEX" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-700" />
+          <div class="absolute inset-0 bg-gradient-to-t from-onyx/80 to-transparent"></div>
+          <div class="absolute bottom-5 left-5 text-bone"><p class="font-display font-bold text-2xl">Nouveautés</p><p class="text-xs text-bone/70">Le drop du mois, en avant-première</p></div>
+        </a>
+      </div>
+    </div>
+
+    <!-- Story de marque -->
+    <div class="max-w-shell mx-auto px-4 sm:px-6 pt-20">
+      <div class="reveal rounded-3xl bg-graphite text-bone overflow-hidden grid md:grid-cols-2">
+        <div class="p-8 sm:p-12 flex flex-col justify-center">
+          <p class="text-solar text-xs tracking-[0.2em] uppercase mb-4">La promesse FLEX</p>
+          <h2 class="font-display font-bold text-3xl sm:text-4xl tracking-tight leading-tight">Des pièces faites pour dix ans, pas pour dix posts.</h2>
+          <p class="mt-4 text-bone/60 text-sm leading-relaxed">Matières recyclées, ateliers audités, réparations gratuites à vie sur les coutures. Le style ne devrait jamais être jetable.</p>
+          <div class="mt-8 grid grid-cols-3 gap-4 text-center">
+            <div><p class="font-display font-black text-2xl text-solar">78 %</p><p class="text-[11px] text-bone/50 mt-1">matières recyclées</p></div>
+            <div><p class="font-display font-black text-2xl text-solar">10 ans</p><p class="text-[11px] text-bone/50 mt-1">durabilité testée</p></div>
+            <div><p class="font-display font-black text-2xl text-solar">0</p><p class="text-[11px] text-bone/50 mt-1">plastique vierge</p></div>
+          </div>
+        </div>
+        <img src="https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?w=900&q=80" alt="Atelier FLEX STORE" loading="lazy" class="w-full h-64 md:h-full object-cover" />
+      </div>
+    </div>
+
+    <!-- Avis UGC -->
+    <div class="max-w-shell mx-auto px-4 sm:px-6 pt-20">
+      <h2 class="reveal font-display font-bold text-2xl sm:text-3xl tracking-tight mb-2">Ils portent FLEX</h2>
+      <p class="reveal text-sm text-onyx/50 dark:text-bone/50 mb-6">Avis vérifiés, photos réelles de la communauté.</p>
+      <div class="grid sm:grid-cols-3 gap-4">
+        <template x-for="(r,i) in ugc" :key="'u'+i">
+          <figure class="reveal rounded-2xl border border-onyx/10 dark:border-bone/10 bg-white dark:bg-graphite overflow-hidden">
+            <img :src="r.img" :alt="'Photo client — '+r.who" loading="lazy" class="w-full aspect-square object-cover" />
+            <figcaption class="p-4">
+              <p class="text-solar text-xs" aria-label="5 étoiles">★★★★★ <span class="text-onyx/40 dark:text-bone/40 ml-1">achat vérifié</span></p>
+              <blockquote class="text-sm mt-2 leading-relaxed" x-text="'« '+r.txt+' »'"></blockquote>
+              <p class="text-xs text-onyx/50 dark:text-bone/50 mt-2" x-text="r.who"></p>
+            </figcaption>
+          </figure>
+        </template>
+      </div>
+    </div>
+
+    <!-- Newsletter -->
+    <div class="max-w-shell mx-auto px-4 sm:px-6 py-20">
+      <div class="reveal rounded-3xl bg-sand dark:bg-carbon px-6 py-12 sm:p-14 text-center">
+        <h2 class="font-display font-bold text-2xl sm:text-3xl tracking-tight">Accès anticipé aux drops</h2>
+        <p class="text-sm text-onyx/55 dark:text-bone/55 mt-2 max-w-md mx-auto">Les abonnés achètent 24 h avant tout le monde. Zéro spam, un mail par drop.</p>
+        <form class="mt-6 flex max-w-md mx-auto rounded-full bg-white dark:bg-onyx p-1.5 border border-onyx/10 dark:border-bone/10"
+              @submit.prevent="newsOk=true">
+          <input type="email" required placeholder="ton@email.com" aria-label="Adresse e-mail"
+                 class="flex-1 bg-transparent px-4 text-sm outline-none min-w-0" />
+          <button class="bg-onyx dark:bg-bone text-bone dark:text-onyx text-sm font-semibold px-6 py-2.5 rounded-full hover:bg-solar hover:text-white dark:hover:bg-solar dark:hover:text-white transition active:scale-95">S'abonner</button>
+        </form>
+        <p x-show="newsOk" x-transition class="text-sm text-solar font-medium mt-4">Bienvenue dans le club — surveille ta boîte mail.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ CATALOGUE (PLP) ============================ -->
+  <section x-show="route==='catalogue'" class="max-w-shell mx-auto px-4 sm:px-6 pt-8 pb-20">
+    <nav class="text-xs text-onyx/50 dark:text-bone/50 mb-3" aria-label="Fil d'Ariane">
+      <a href="#/" class="hover:text-solar">Accueil</a> <span aria-hidden="true">/</span>
+      <span class="text-onyx dark:text-bone font-medium" x-text="catLabel()"></span>
+    </nav>
+    <h1 class="font-display font-bold text-3xl sm:text-4xl tracking-tight" x-text="catLabel()"></h1>
+    <p class="text-sm text-onyx/50 dark:text-bone/50 mt-1">Sneakers et pièces techniques, conçues pour durer. Livraison express 24 h.</p>
+
+    <!-- Toolbar sticky -->
+    <div class="sticky top-14 z-30 bg-bone/95 dark:bg-onyx/95 backdrop-blur border-b border-onyx/10 dark:border-bone/10 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mt-6 flex items-center gap-3 flex-wrap">
+      <button class="lg:hidden flex items-center gap-2 text-sm font-medium border border-onyx/15 dark:border-bone/15 rounded-full px-4 py-2"
+              @click="filtersOpen=true">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10m-7 6h4"/></svg>
+        Filtres <span x-show="activeFilters()" class="bg-solar text-white text-[10px] rounded-full px-1.5" x-text="activeFilters()"></span>
+      </button>
+      <p class="text-sm text-onyx/50 dark:text-bone/50"><span class="font-semibold text-onyx dark:text-bone" x-text="filtered().length"></span> résultats</p>
+      <!-- Chips filtres actifs -->
+      <template x-for="s in f.sizes" :key="'chip'+s">
+        <button @click="toggleSize(s)" class="text-xs bg-onyx/5 dark:bg-bone/10 rounded-full px-3 py-1.5 hover:bg-solar hover:text-white transition">Taille <span x-text="s"></span> ✕</button>
+      </template>
+      <button x-show="f.promo" @click="f.promo=false" class="text-xs bg-onyx/5 dark:bg-bone/10 rounded-full px-3 py-1.5 hover:bg-solar hover:text-white transition">Promos ✕</button>
+      <button x-show="f.maxPrice<130000" @click="f.maxPrice=130000" class="text-xs bg-onyx/5 dark:bg-bone/10 rounded-full px-3 py-1.5 hover:bg-solar hover:text-white transition">≤ <span x-text="fmt(f.maxPrice)"></span> ✕</button>
+      <label class="ml-auto flex items-center gap-2 text-sm">
+        <span class="text-onyx/50 dark:text-bone/50 hidden sm:inline">Trier :</span>
+        <select x-model="f.sort" aria-label="Trier les produits"
+                class="bg-transparent border border-onyx/15 dark:border-bone/15 rounded-full px-3 py-2 text-sm outline-none dark:bg-onyx">
+          <option value="reco">Pertinence</option>
+          <option value="new">Nouveautés</option>
+          <option value="priceAsc">Prix croissant</option>
+          <option value="priceDesc">Prix décroissant</option>
+          <option value="rating">Meilleures notes</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="lg:grid lg:grid-cols-[230px_1fr] lg:gap-8 mt-6">
+      <!-- Rail filtres (desktop) / bottom sheet (mobile) -->
+      <div :class="filtersOpen ? 'fixed inset-0 z-50 lg:static lg:z-auto' : 'hidden lg:block'">
+        <div x-show="filtersOpen" class="absolute inset-0 bg-onyx/50 lg:hidden" @click="filtersOpen=false"></div>
+        <aside class="absolute bottom-0 inset-x-0 max-h-[80vh] overflow-y-auto rounded-t-3xl bg-bone dark:bg-graphite p-6 lg:static lg:max-h-none lg:rounded-none lg:bg-transparent lg:dark:bg-transparent lg:p-0 lg:overflow-visible"
+               aria-label="Filtres">
+          <div class="flex items-center justify-between lg:hidden mb-4">
+            <p class="font-display font-bold text-lg">Filtres</p>
+            <button @click="filtersOpen=false" class="text-sm text-solar font-medium">Voir <span x-text="filtered().length"></span> résultats</button>
+          </div>
+
+          <div class="space-y-7 text-sm">
+            <div>
+              <p class="text-[11px] uppercase tracking-widest text-onyx/40 dark:text-bone/40 mb-3">Catégorie</p>
+              <div class="space-y-2">
+                <template x-for="c in [['','Tout'],['sneakers','Sneakers'],['vetements','Vêtements']]" :key="c[0]">
+                  <label class="flex items-center gap-2.5 cursor-pointer">
+                    <input type="radio" name="fcat" :value="c[0]" x-model="f.cat" class="accent-[#FF4D00]" />
+                    <span x-text="c[1]"></span>
+                  </label>
+                </template>
+              </div>
+            </div>
+            <div>
+              <p class="text-[11px] uppercase tracking-widest text-onyx/40 dark:text-bone/40 mb-3">Taille</p>
+              <div class="flex flex-wrap gap-2">
+                <template x-for="s in allSizes()" :key="'fs'+s">
+                  <button @click="toggleSize(s)"
+                          class="min-w-[42px] px-2 py-2 rounded-lg border text-xs font-medium transition"
+                          :class="f.sizes.includes(s) ? 'border-solar bg-solar text-white' : 'border-onyx/15 dark:border-bone/15 hover:border-onyx dark:hover:border-bone'"
+                          x-text="s"></button>
+                </template>
+              </div>
+            </div>
+            <div>
+              <p class="text-[11px] uppercase tracking-widest text-onyx/40 dark:text-bone/40 mb-3">Prix max : <span class="text-onyx dark:text-bone font-semibold" x-text="fmt(f.maxPrice)"></span></p>
+              <input type="range" min="10000" max="130000" step="5000" x-model.number="f.maxPrice" class="w-full accent-[#FF4D00]" aria-label="Prix maximum" />
+            </div>
+            <div>
+              <p class="text-[11px] uppercase tracking-widest text-onyx/40 dark:text-bone/40 mb-3">Couleur</p>
+              <div class="flex flex-wrap gap-2">
+                <template x-for="c in [['noir','#111'],['blanc','#fff'],['orange','#FF4D00'],['beige','#D8CFC0'],['bleu','#274690']]" :key="c[0]">
+                  <button @click="f.color = f.color===c[0] ? '' : c[0]" :aria-label="'Couleur '+c[0]" :title="c[0]"
+                          class="w-7 h-7 rounded-full border-2 transition"
+                          :class="f.color===c[0] ? 'border-solar scale-110' : 'border-onyx/15 dark:border-bone/20'"
+                          :style="'background:'+c[1]"></button>
+                </template>
+              </div>
+            </div>
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input type="checkbox" x-model="f.promo" class="accent-[#FF4D00]" /> En promotion
+            </label>
+            <button @click="resetFilters()" class="text-xs text-onyx/50 dark:text-bone/50 underline underline-offset-4 hover:text-solar">Tout réinitialiser</button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Grille produits -->
+      <div>
+        <div class="grid grid-cols-2 xl:grid-cols-3 gap-4">
+          <template x-for="p in filtered().slice(0, shown)" :key="'plp'+p.id">
+            <div x-html="cardHtml(p, true)"></div>
+          </template>
+        </div>
+        <p x-show="!filtered().length" class="text-center py-16 text-onyx/50 dark:text-bone/50">
+          Aucun produit ne correspond — <button class="text-solar underline underline-offset-4" @click="resetFilters()">réinitialise les filtres</button>.
+        </p>
+        <div class="text-center mt-10" x-show="filtered().length > shown">
+          <button @click="shown += 6" class="border border-onyx/20 dark:border-bone/20 hover:border-solar hover:text-solar font-medium text-sm px-8 py-3.5 rounded-full transition active:scale-95">
+            Afficher plus (<span x-text="filtered().length - shown"></span>)
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ FAVORIS ============================ -->
+  <section x-show="route==='favoris'" class="max-w-shell mx-auto px-4 sm:px-6 pt-8 pb-20">
+    <h1 class="font-display font-bold text-3xl sm:text-4xl tracking-tight">Mes favoris</h1>
+    <p class="text-sm text-onyx/50 dark:text-bone/50 mt-1" x-text="wishlist.length ? wishlist.length+' article(s) sauvegardé(s) — synchronisés sur cet appareil.' : 'Touche le cœur sur un produit pour le retrouver ici.'"></p>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-8">
+      <template x-for="p in products.filter(p=>wishlist.includes(p.id))" :key="'w'+p.id">
+        <div x-html="cardHtml(p)"></div>
+      </template>
+    </div>
+    <a x-show="!wishlist.length" href="#/catalogue" class="inline-block mt-6 bg-onyx dark:bg-bone text-bone dark:text-onyx text-sm font-semibold px-8 py-3.5 rounded-full hover:bg-solar hover:text-white dark:hover:bg-solar dark:hover:text-white transition">Explorer le catalogue</a>
+  </section>
+
+  <!-- ============================ PRODUIT (PDP) ============================ -->
+  <section x-show="route==='produit'" class="max-w-shell mx-auto px-4 sm:px-6 pt-8 pb-24">
+    <template x-if="prod()">
+      <div>
+        <nav class="text-xs text-onyx/50 dark:text-bone/50 mb-5" aria-label="Fil d'Ariane">
+          <a href="#/" class="hover:text-solar">Accueil</a> <span aria-hidden="true">/</span>
+          <a :href="'#/catalogue?cat='+prod().cat" class="hover:text-solar" x-text="prod().cat==='sneakers'?'Sneakers':'Vêtements'"></a> <span aria-hidden="true">/</span>
+          <span class="text-onyx dark:text-bone font-medium" x-text="prod().name"></span>
+        </nav>
+
+        <div class="grid lg:grid-cols-[1.2fr_1fr] gap-10">
+          <!-- Galerie -->
+          <div>
+            <div class="zoomwrap rounded-3xl bg-stone2 dark:bg-carbon aspect-square sm:aspect-[4/3] relative"
+                 @mousemove="zoomMove($event)" @mouseleave="zoomReset($event)">
+              <img :src="prod().img[gIdx]" :alt="prod().name" x-ref="zoomImg"
+                   class="w-full h-full object-cover rounded-3xl" />
+              <span x-show="prod().badge" class="absolute top-4 left-4 text-[11px] font-semibold px-3 py-1.5 rounded-full"
+                    :class="prod().old ? 'bg-solar text-white' : 'bg-onyx text-bone dark:bg-bone dark:text-onyx'"
+                    x-text="prod().badge"></span>
+              <span class="absolute bottom-4 right-4 text-[11px] bg-onyx/70 text-bone px-3 py-1.5 rounded-full backdrop-blur">Survole pour zoomer · 360° bientôt</span>
+            </div>
+            <div class="flex gap-3 mt-3">
+              <template x-for="(im,i) in prod().img" :key="'g'+i">
+                <button @click="gIdx=i" class="w-20 h-20 rounded-xl overflow-hidden border-2 transition"
+                        :class="gIdx===i ? 'border-solar' : 'border-transparent opacity-60 hover:opacity-100'"
+                        :aria-label="'Vue '+(i+1)">
+                  <img :src="im" alt="" class="w-full h-full object-cover" loading="lazy" />
+                </button>
+              </template>
+            </div>
+          </div>
+
+          <!-- Colonne achat -->
+          <div class="lg:sticky lg:top-24 self-start">
+            <p class="text-solar text-xs tracking-[0.18em] uppercase" x-text="prod().tagline"></p>
+            <h1 class="font-display font-bold text-3xl sm:text-4xl tracking-tight mt-1" x-text="prod().name"></h1>
+            <div class="flex items-center gap-3 mt-3">
+              <span class="font-display font-black text-2xl" x-text="fmt(prod().price)"></span>
+              <span x-show="prod().old" class="text-onyx/40 dark:text-bone/40 line-through text-sm" x-text="prod().old && fmt(prod().old)"></span>
+              <a href="#avis" class="text-xs text-onyx/50 dark:text-bone/50 hover:text-solar ml-auto">★ <span x-text="prod().rating"></span> · <span x-text="prod().nrev"></span> avis</a>
+            </div>
+
+            <div class="mt-6">
+              <div class="flex items-center justify-between mb-2">
+                <p class="text-sm font-medium">Taille <span class="text-onyx/40 dark:text-bone/40">(EU)</span></p>
+                <button @click="sizeGuide=true" class="text-xs text-solar underline underline-offset-4">Guide des tailles</button>
+              </div>
+              <div class="grid grid-cols-4 gap-2">
+                <template x-for="s in prod().sizes" :key="'sz'+s.v">
+                  <button @click="s.stock && (selSize=s.v)" :disabled="!s.stock"
+                          class="py-3 rounded-xl border text-sm font-medium transition relative"
+                          :class="!s.stock ? 'border-onyx/10 dark:border-bone/10 text-onyx/25 dark:text-bone/25 line-through cursor-not-allowed'
+                                  : selSize===s.v ? 'border-solar bg-solar text-white'
+                                  : 'border-onyx/15 dark:border-bone/15 hover:border-onyx dark:hover:border-bone'">
+                    <span x-text="s.v"></span>
+                    <span x-show="s.stock===1" class="absolute -top-1.5 -right-1.5 text-[9px] bg-solar text-white rounded-full px-1.5">1</span>
+                  </button>
+                </template>
+              </div>
+              <p x-show="sizeErr" class="text-xs text-solar mt-2" role="alert">Choisis d'abord une taille.</p>
+            </div>
+
+            <div class="mt-6 flex gap-3">
+              <button @click="addCart(prod())"
+                      class="flex-1 bg-onyx dark:bg-bone text-bone dark:text-onyx font-semibold text-sm py-4 rounded-full hover:bg-solar hover:text-white dark:hover:bg-solar dark:hover:text-white transition active:scale-[0.97]">
+                Ajouter au panier
+              </button>
+              <button @click="toggleWish(prod().id)" :aria-label="wishlist.includes(prod().id)?'Retirer des favoris':'Ajouter aux favoris'"
+                      class="w-14 rounded-full border border-onyx/15 dark:border-bone/15 flex items-center justify-center hover:border-solar transition active:scale-95"
+                      :class="wishlist.includes(prod().id) && 'text-solar border-solar'">
+                <svg class="w-5 h-5" :fill="wishlist.includes(prod().id)?'currentColor':'none'" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 2-3 2-4.5A4.5 4.5 0 0 0 16.5 5c-1.7 0-3.2.8-4.5 2.5C10.7 5.8 9.2 5 7.5 5A4.5 4.5 0 0 0 3 9.5C3 11 3.5 12.5 5 14l7 7Z"/></svg>
+              </button>
+            </div>
+            <button @click="buyNow(prod())"
+                    class="w-full mt-3 bg-solar hover:bg-solarsoft text-white font-semibold text-sm py-4 rounded-full transition active:scale-[0.97]">
+              ⚡ Acheter en 1 clic
+            </button>
+
+            <ul class="mt-6 space-y-2.5 text-xs text-onyx/60 dark:text-bone/60">
+              <li class="flex items-center gap-2"><span class="text-solar">●</span> <span x-text="'Livraison express 24 h — offerte dès '+fmt(freeShip)"></span></li>
+              <li class="flex items-center gap-2"><span class="text-solar">●</span> Retours gratuits 30 jours, sans question</li>
+              <li class="flex items-center gap-2"><span class="text-solar">●</span> Paiement sécurisé · Wave · Orange Money · CB</li>
+            </ul>
+
+            <!-- Accordéons -->
+            <div class="mt-8 divide-y divide-onyx/10 dark:divide-bone/10 border-y border-onyx/10 dark:border-bone/10">
+              <template x-for="(a,i) in [['Description', prod().desc],['Matières & entretien','Tissus recyclés certifiés GRS. Lavage 30°, séchage à l\'air libre. Réparation couture gratuite à vie.'],['Livraison & retours','Expédition le jour même avant 15 h. Express 24 h : 4,90 € (offerte dès 80 €). Retour gratuit sous 30 jours.']]" :key="'acc'+i">
+                <div>
+                  <button class="w-full flex justify-between items-center py-4 text-sm font-medium" @click="acc = acc===i ? -1 : i" :aria-expanded="acc===i">
+                    <span x-text="a[0]"></span>
+                    <span class="text-onyx/40 dark:text-bone/40 transition-transform" :class="acc===i && 'rotate-45'">+</span>
+                  </button>
+                  <p x-show="acc===i" x-transition.opacity.duration.250ms class="pb-4 text-sm text-onyx/60 dark:text-bone/60 leading-relaxed" x-text="a[1]"></p>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <!-- Avis -->
+        <div id="avis" class="mt-16 grid lg:grid-cols-[300px_1fr] gap-10">
+          <div>
+            <h2 class="font-display font-bold text-2xl tracking-tight">Avis clients</h2>
+            <p class="font-display font-black text-5xl mt-3" x-text="prod().rating"></p>
+            <p class="text-solar text-sm mt-1">★★★★★ <span class="text-onyx/40 dark:text-bone/40" x-text="'· '+prod().nrev+' avis vérifiés'"></span></p>
+            <div class="mt-5 rounded-2xl bg-stone2 dark:bg-carbon p-4 text-xs leading-relaxed">
+              <p class="font-semibold mb-1 text-solar">✦ Résumé par IA</p>
+              <p class="text-onyx/65 dark:text-bone/65">Les clients adorent le confort et la qualité des finitions. Quelques mentions d'un chaussant légèrement étroit : si tu hésites entre deux tailles, prends la plus grande.</p>
+            </div>
+          </div>
+          <div class="space-y-4">
+            <template x-for="(r,i) in reviewsFor(prod())" :key="'rv'+i">
+              <article class="rounded-2xl border border-onyx/10 dark:border-bone/10 bg-white dark:bg-graphite p-5">
+                <div class="flex items-center gap-3">
+                  <span class="w-9 h-9 rounded-full bg-sand dark:bg-carbon flex items-center justify-center text-xs font-bold" x-text="r.who.slice(0,2).toUpperCase()"></span>
+                  <div>
+                    <p class="text-sm font-medium" x-text="r.who"></p>
+                    <p class="text-[11px] text-onyx/45 dark:text-bone/45">Achat vérifié · taille <span x-text="r.size"></span></p>
+                  </div>
+                  <span class="ml-auto text-solar text-xs" x-text="'★'.repeat(r.stars)"></span>
+                </div>
+                <p class="text-sm mt-3 leading-relaxed" x-text="r.txt"></p>
+                <img x-show="r.photo" :src="r.photo" alt="Photo du client" loading="lazy" class="mt-3 w-20 h-20 rounded-lg object-cover" />
+              </article>
+            </template>
+          </div>
+        </div>
+
+        <!-- Complète le look -->
+        <div class="mt-16">
+          <h2 class="font-display font-bold text-2xl tracking-tight mb-5">Complète le look</h2>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <template x-for="p in completeLook(prod())" :key="'cl'+p.id">
+              <div x-html="cardHtml(p)"></div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- Barre sticky mobile -->
+    <div x-show="route==='produit' && prod()" class="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-bone/95 dark:bg-graphite/95 backdrop-blur border-t border-onyx/10 dark:border-bone/10 px-4 py-3 flex items-center gap-3">
+      <div class="min-w-0">
+        <p class="text-sm font-medium truncate" x-text="prod()?.name"></p>
+        <p class="font-display font-bold" x-text="prod() && fmt(prod().price)"></p>
+      </div>
+      <button @click="addCart(prod())" class="ml-auto shrink-0 bg-solar text-white text-sm font-semibold px-6 py-3 rounded-full active:scale-95 transition">Ajouter</button>
+    </div>
+  </section>
+
+  <!-- Guide des tailles (modale) -->
+  <div x-show="sizeGuide" x-transition.opacity class="fixed inset-0 z-50 bg-onyx/60 backdrop-blur-sm flex items-center justify-center p-4" @click.self="sizeGuide=false" role="dialog" aria-label="Guide des tailles">
+    <div class="bg-bone dark:bg-graphite rounded-3xl max-w-md w-full p-6 sm:p-8 max-h-[85vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-5">
+        <h3 class="font-display font-bold text-xl">Guide des tailles</h3>
+        <button @click="sizeGuide=false" class="p-2 hover:text-solar" aria-label="Fermer">✕</button>
+      </div>
+      <label class="block text-sm font-medium mb-2">Longueur de ton pied (cm)</label>
+      <input type="number" min="22" max="32" step="0.5" x-model.number="footCm" placeholder="ex : 27"
+             class="w-full rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-4 py-3 text-sm outline-none focus:border-solar" />
+      <p x-show="footCm" class="mt-3 text-sm bg-stone2 dark:bg-carbon rounded-xl p-4">
+        Taille recommandée : <span class="font-display font-black text-solar text-lg" x-text="recoSize()"></span>
+        <span class="block text-xs text-onyx/50 dark:text-bone/50 mt-1">Chaussant FLEX légèrement étroit — en cas de doute, prends la demi-pointure au-dessus.</span>
+      </p>
+      <table class="w-full text-xs mt-5">
+        <thead><tr class="text-left text-onyx/45 dark:text-bone/45"><th class="py-2">Pied (cm)</th><th>EU</th><th>US</th></tr></thead>
+        <tbody class="divide-y divide-onyx/10 dark:divide-bone/10">
+          <template x-for="r in [[25,'39','6.5'],[25.6,'40','7'],[26.3,'41','8'],[27,'42','8.5'],[27.6,'43','9.5'],[28.3,'44','10'],[29,'45','11'],[29.6,'46','11.5']]" :key="'sg'+r[1]">
+            <tr><td class="py-2" x-text="'≤ '+r[0]"></td><td x-text="r[1]"></td><td x-text="r[2]"></td></tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ============================ CHECKOUT ============================ -->
+  <section x-show="route==='checkout'" class="max-w-5xl mx-auto px-4 sm:px-6 pt-8 pb-24">
+    <template x-if="!orderDone">
+      <div>
+        <h1 class="font-display font-bold text-3xl sm:text-4xl tracking-tight">Paiement express</h1>
+        <p class="text-sm text-onyx/50 dark:text-bone/50 mt-1">Une seule page, 60 secondes chrono. Aucun compte requis.</p>
+
+        <div class="grid lg:grid-cols-[1fr_380px] gap-10 mt-8">
+          <form class="space-y-8" @submit.prevent="pay()">
+            <!-- 1. Contact -->
+            <fieldset>
+              <legend class="font-display font-bold text-lg mb-3"><span class="text-solar">1.</span> Contact</legend>
+              <div class="grid sm:grid-cols-2 gap-3">
+                <input type="email" required x-model="co.email" placeholder="ton@email.com" aria-label="E-mail"
+                       class="rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-4 py-3.5 text-sm outline-none focus:border-solar transition" />
+                <input type="tel" required x-model="co.tel" placeholder="77 123 45 67" aria-label="Numéro de téléphone Wave ou Orange Money"
+                       class="rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-4 py-3.5 text-sm outline-none focus:border-solar transition" />
+              </div>
+              <p class="text-xs text-onyx/45 dark:text-bone/45 mt-2">Le numéro associé à ton compte Wave ou Orange Money.</p>
+            </fieldset>
+
+            <!-- 2. Livraison -->
+            <fieldset>
+              <legend class="font-display font-bold text-lg mb-3"><span class="text-solar">2.</span> Livraison</legend>
+              <div class="grid sm:grid-cols-2 gap-3">
+                <input required x-model="co.prenom" placeholder="Prénom" aria-label="Prénom" class="rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-4 py-3.5 text-sm outline-none focus:border-solar transition" />
+                <input required x-model="co.nom" placeholder="Nom" aria-label="Nom" class="rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-4 py-3.5 text-sm outline-none focus:border-solar transition" />
+                <input required x-model="co.adresse" placeholder="Adresse" aria-label="Adresse" class="sm:col-span-2 rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-4 py-3.5 text-sm outline-none focus:border-solar transition" />
+                <input required x-model="co.cp" placeholder="Code postal" aria-label="Code postal" class="rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-4 py-3.5 text-sm outline-none focus:border-solar transition" />
+                <input required x-model="co.ville" placeholder="Ville" aria-label="Ville" class="rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-4 py-3.5 text-sm outline-none focus:border-solar transition" />
+              </div>
+              <div class="grid sm:grid-cols-2 gap-3 mt-3">
+                <label class="flex items-start gap-3 rounded-xl border p-4 cursor-pointer transition" :class="co.ship==='express' ? 'border-solar bg-solar/5' : 'border-onyx/15 dark:border-bone/15'">
+                  <input type="radio" value="express" x-model="co.ship" class="accent-[#FF4D00] mt-0.5" />
+                  <span class="text-sm"><span class="font-semibold block">Express 24 h ⚡</span>
+                    <span class="text-onyx/50 dark:text-bone/50 text-xs" x-text="cartTotal()>=freeShip ? 'Offerte' : fmt(3000)"></span></span>
+                </label>
+                <label class="flex items-start gap-3 rounded-xl border p-4 cursor-pointer transition" :class="co.ship==='standard' ? 'border-solar bg-solar/5' : 'border-onyx/15 dark:border-bone/15'">
+                  <input type="radio" value="standard" x-model="co.ship" class="accent-[#FF4D00] mt-0.5" />
+                  <span class="text-sm"><span class="font-semibold block">Standard 2-4 j</span><span class="text-onyx/50 dark:text-bone/50 text-xs">Gratuite</span></span>
+                </label>
+              </div>
+            </fieldset>
+
+            <!-- 3. Paiement mobile -->
+            <fieldset>
+              <legend class="font-display font-bold text-lg mb-3"><span class="text-solar">3.</span> Paiement <span class="text-xs font-sans font-normal text-onyx/40 dark:text-bone/40">🔒 sécurisé par PayDunya</span></legend>
+              <div class="grid sm:grid-cols-2 gap-3">
+                <label class="flex items-center gap-3 rounded-xl border p-4 cursor-pointer transition" :class="co.pay==='wave' ? 'border-solar bg-solar/5' : 'border-onyx/15 dark:border-bone/15'">
+                  <input type="radio" value="wave" x-model="co.pay" class="accent-[#FF4D00]" />
+                  <span class="text-sm"><span class="font-semibold block">Wave</span><span class="text-onyx/50 dark:text-bone/50 text-xs">Validation sur ton téléphone</span></span>
+                  <span class="ml-auto w-9 h-9 rounded-full bg-[#1DC8FF] text-white text-xs font-bold flex items-center justify-center" aria-hidden="true">W</span>
+                </label>
+                <label class="flex items-center gap-3 rounded-xl border p-4 cursor-pointer transition" :class="co.pay==='om' ? 'border-solar bg-solar/5' : 'border-onyx/15 dark:border-bone/15'">
+                  <input type="radio" value="om" x-model="co.pay" class="accent-[#FF4D00]" />
+                  <span class="text-sm"><span class="font-semibold block">Orange Money</span><span class="text-onyx/50 dark:text-bone/50 text-xs">Code #144# ou app Max it</span></span>
+                  <span class="ml-auto w-9 h-9 rounded-full bg-[#FF7900] text-white text-[10px] font-bold flex items-center justify-center" aria-hidden="true">OM</span>
+                </label>
+              </div>
+              <p class="text-xs text-onyx/45 dark:text-bone/45 mt-3">
+                Après validation, tu es redirigé vers la page sécurisée PayDunya pour confirmer ton paiement
+                <span class="font-semibold" x-text="co.pay==='wave' ? 'Wave' : 'Orange Money'"></span>. Les cartes bancaires y sont aussi acceptées.
+              </p>
+            </fieldset>
+
+            <button type="submit" :disabled="!cart.length || paying"
+                    class="w-full bg-solar hover:bg-solarsoft disabled:opacity-40 text-white font-bold text-base py-4 rounded-full transition active:scale-[0.98]">
+              <span x-text="paying ? 'Redirection sécurisée…' : 'Payer ' + fmt(grandTotal())"></span>
+            </button>
+            <p class="text-center text-[11px] text-onyx/40 dark:text-bone/40 -mt-4">Wave · Orange Money · CB — sécurisé par PayDunya · Retours gratuits 30 jours</p>
+          </form>
+
+          <!-- Récap sticky -->
+          <aside class="lg:sticky lg:top-24 self-start rounded-3xl border border-onyx/10 dark:border-bone/10 bg-white dark:bg-graphite p-6">
+            <h2 class="font-display font-bold text-lg mb-4">Ta commande</h2>
+            <p x-show="!cart.length" class="text-sm text-onyx/50 dark:text-bone/50">Panier vide — <a href="#/catalogue" class="text-solar underline">retourne au catalogue</a>.</p>
+            <ul class="space-y-4">
+              <template x-for="(l,i) in cart" :key="'ck'+i">
+                <li class="flex gap-3 text-sm">
+                  <img :src="l.img" alt="" class="w-14 h-14 rounded-lg object-cover bg-stone2 dark:bg-carbon" />
+                  <div class="flex-1 min-w-0">
+                    <p class="font-medium truncate" x-text="l.name"></p>
+                    <p class="text-xs text-onyx/50 dark:text-bone/50" x-text="'Taille '+l.size+' · ×'+l.qty"></p>
+                  </div>
+                  <span class="font-medium" x-text="fmt(l.price*l.qty)"></span>
+                </li>
+              </template>
+            </ul>
+            <form class="flex gap-2 mt-5" @submit.prevent="applyPromo()">
+              <input x-model="promoIn" placeholder="Code promo (FLEX10)" aria-label="Code promo"
+                     class="flex-1 rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-3 py-2.5 text-xs outline-none focus:border-solar min-w-0" />
+              <button class="text-xs font-semibold border border-onyx/15 dark:border-bone/15 rounded-xl px-4 hover:border-solar hover:text-solar transition">OK</button>
+            </form>
+            <p x-show="promoOk" class="text-xs text-solar mt-2">Code FLEX10 appliqué : −10 %</p>
+            <dl class="mt-5 space-y-2 text-sm border-t border-onyx/10 dark:border-bone/10 pt-4">
+              <div class="flex justify-between"><dt class="text-onyx/55 dark:text-bone/55">Sous-total</dt><dd x-text="fmt(cartTotal())"></dd></div>
+              <div class="flex justify-between" x-show="promoOk"><dt class="text-onyx/55 dark:text-bone/55" x-text="'Remise (−'+promoPct+' %)'"></dt><dd class="text-solar" x-text="'−'+fmt(Math.round(cartTotal()*promoPct/100))"></dd></div>
+              <div class="flex justify-between"><dt class="text-onyx/55 dark:text-bone/55">Livraison</dt><dd x-text="shipCost()===0 ? 'Offerte' : fmt(shipCost())"></dd></div>
+              <div class="flex justify-between font-display font-black text-lg pt-2 border-t border-onyx/10 dark:border-bone/10"><dt>Total</dt><dd x-text="fmt(grandTotal())"></dd></div>
+            </dl>
+          </aside>
+        </div>
+      </div>
+    </template>
+
+    <!-- Confirmation -->
+    <template x-if="orderDone">
+      <div class="text-center py-20 max-w-md mx-auto">
+        <div class="w-20 h-20 rounded-full bg-solar text-white flex items-center justify-center mx-auto text-3xl">✓</div>
+        <h1 class="font-display font-black text-3xl sm:text-4xl tracking-tight mt-6">Merci, c'est parti !</h1>
+        <p class="text-sm text-onyx/55 dark:text-bone/55 mt-3">Commande <span class="font-mono font-semibold text-onyx dark:text-bone" x-text="orderNo"></span> confirmée.
+          Tu reçois le suivi par e-mail — livraison express demain avant 18 h.</p>
+        <a href="#/" class="inline-block mt-8 bg-onyx dark:bg-bone text-bone dark:text-onyx text-sm font-semibold px-8 py-3.5 rounded-full hover:bg-solar hover:text-white dark:hover:bg-solar dark:hover:text-white transition">Retour à la boutique</a>
+      </div>
+    </template>
+  </section>
+
+  <!-- ============================ BACK OFFICE (#/admin) ============================ -->
+  <section x-show="route==='admin'" class="max-w-shell mx-auto px-4 sm:px-6 pt-8 pb-24">
+    <!-- Connexion -->
+    <template x-if="!adminTok">
+      <div class="max-w-sm mx-auto mt-[8vh] rounded-3xl border border-onyx/10 dark:border-bone/10 bg-white dark:bg-graphite p-8">
+        <p class="font-display font-black text-lg tracking-[0.18em] text-center">FLEX<span class="text-ruby">STORE</span></p>
+        <p class="text-center text-sm text-onyx/50 dark:text-bone/50 mt-1 mb-6">Espace gérant</p>
+        <form @submit.prevent="adminLogin()">
+          <input type="password" x-model="adminPass" required placeholder="Mot de passe" aria-label="Mot de passe gérant" autocomplete="current-password"
+                 class="w-full rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-4 py-3.5 text-sm outline-none focus:border-solar transition" />
+          <p x-show="adminErr" class="text-xs text-solar mt-2" role="alert" x-text="adminErr"></p>
+          <button class="w-full mt-4 bg-onyx dark:bg-bone text-bone dark:text-onyx text-sm font-semibold py-3.5 rounded-full hover:bg-solar hover:text-white dark:hover:bg-solar dark:hover:text-white transition">Se connecter</button>
+        </form>
+      </div>
+    </template>
+
+    <template x-if="adminTok">
+      <div>
+        <div class="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h1 class="font-display font-bold text-3xl tracking-tight">Back office</h1>
+            <p class="text-sm text-onyx/50 dark:text-bone/50 mt-1">
+              Wave : <span class="font-medium" x-text="channels.wave || '?'"></span> · Orange Money : <span class="font-medium" x-text="channels.om || '?'"></span>
+            </p>
+          </div>
+          <div class="flex gap-2">
+            <button @click="loadAdmin(); loadConfig()" class="text-sm border border-onyx/15 dark:border-bone/15 rounded-full px-4 py-2 hover:border-solar hover:text-solar transition">↻ Actualiser</button>
+            <button @click="adminLogout()" class="text-sm border border-onyx/15 dark:border-bone/15 rounded-full px-4 py-2 hover:border-solar hover:text-solar transition">Déconnexion</button>
+          </div>
+        </div>
+
+        <div class="flex gap-2 mt-6 flex-wrap">
+          <template x-for="t in [['dash','Tableau de bord'],['orders','Commandes'],['products','Produits'],['settings','Réglages']]" :key="t[0]">
+            <button @click="adminTab=t[0]; editP=null" class="text-sm font-medium rounded-full px-5 py-2.5 transition"
+                    :class="adminTab===t[0] ? 'bg-onyx dark:bg-bone text-bone dark:text-onyx' : 'border border-onyx/15 dark:border-bone/15 hover:border-solar'"
+                    x-text="t[1]"></button>
+          </template>
+        </div>
+
+        <!-- Tableau de bord -->
+        <div x-show="adminTab==='dash'" class="mt-8">
+          <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="rounded-2xl bg-stone2 dark:bg-carbon p-4"><p class="text-xs text-onyx/50 dark:text-bone/50">CA encaissé</p><p class="font-display font-black text-xl mt-1" x-text="fmt(adminStats().ca)"></p></div>
+            <div class="rounded-2xl bg-stone2 dark:bg-carbon p-4"><p class="text-xs text-onyx/50 dark:text-bone/50">Commandes payées</p><p class="font-display font-black text-xl mt-1" x-text="adminStats().n"></p></div>
+            <div class="rounded-2xl bg-stone2 dark:bg-carbon p-4"><p class="text-xs text-onyx/50 dark:text-bone/50">Panier moyen</p><p class="font-display font-black text-xl mt-1" x-text="fmt(adminStats().panier)"></p></div>
+            <div class="rounded-2xl bg-stone2 dark:bg-carbon p-4"><p class="text-xs text-onyx/50 dark:text-bone/50">À préparer</p><p class="font-display font-black text-xl mt-1 text-solar" x-text="adminStats().aPreparer"></p></div>
+            <div class="rounded-2xl bg-stone2 dark:bg-carbon p-4"><p class="text-xs text-onyx/50 dark:text-bone/50">Paiements en attente</p><p class="font-display font-black text-xl mt-1" x-text="adminStats().pending"></p></div>
+          </div>
+          <div class="mt-6 rounded-2xl border border-onyx/10 dark:border-bone/10 bg-white dark:bg-graphite p-5">
+            <p class="font-display font-bold mb-3">Meilleures ventes</p>
+            <p x-show="!adminStats().top.length" class="text-sm text-onyx/50 dark:text-bone/50">Aucune vente payée pour l'instant.</p>
+            <template x-for="t in adminStats().top" :key="'top'+t[0]">
+              <div class="flex justify-between text-sm py-1.5 border-b border-onyx/5 dark:border-bone/5 last:border-0">
+                <span x-text="t[0]"></span><span class="font-semibold" x-text="t[1]+' vendu(s)'"></span>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- Commandes -->
+        <div x-show="adminTab==='orders'" class="mt-8 space-y-3">
+          <p x-show="!adminOrders.length" class="text-sm text-onyx/50 dark:text-bone/50">Aucune commande pour l'instant.</p>
+          <template x-for="o in adminOrders" :key="o.ref">
+            <div class="rounded-2xl border border-onyx/10 dark:border-bone/10 bg-white dark:bg-graphite">
+              <button class="w-full flex items-center gap-3 p-4 text-left flex-wrap" @click="o._open=!o._open">
+                <span class="font-mono text-xs font-semibold" x-text="o.ref"></span>
+                <span class="text-xs text-onyx/45 dark:text-bone/45" x-text="fmtDate(o.createdAt)"></span>
+                <span class="text-xs px-2.5 py-1 rounded-full font-medium"
+                      :class="o.status==='completed' ? 'bg-solar/10 text-solar' : o.status==='pending' ? 'bg-onyx/5 dark:bg-bone/10' : 'bg-onyx/5 dark:bg-bone/10 line-through opacity-60'"
+                      x-text="statusBadge(o.status) + (o.mock ? ' · TEST' : '')"></span>
+                <span class="text-xs uppercase tracking-wide text-onyx/45 dark:text-bone/45" x-text="o.channel==='om' ? 'Orange Money' : 'Wave'"></span>
+                <span class="ml-auto font-display font-bold" x-text="fmt(o.total)"></span>
+              </button>
+              <div x-show="o._open" class="px-4 pb-4 border-t border-onyx/10 dark:border-bone/10 pt-3 grid sm:grid-cols-2 gap-4 text-sm">
+                <div>
+                  <p class="text-xs uppercase tracking-widest text-onyx/40 dark:text-bone/40 mb-2">Articles</p>
+                  <template x-for="(l,i) in o.items" :key="o.ref+'l'+i">
+                    <p class="py-0.5"><span x-text="l.qty+'× '+l.name"></span> <span class="text-onyx/45 dark:text-bone/45" x-text="'(taille '+l.size+') — '+fmt(l.price*l.qty)"></span></p>
+                  </template>
+                  <p class="mt-2 text-xs text-onyx/50 dark:text-bone/50" x-text="'Sous-total '+fmt(o.subtotal)+' · Remise −'+fmt(o.discount)+' · Livraison '+fmt(o.ship)"></p>
+                </div>
+                <div>
+                  <p class="text-xs uppercase tracking-widest text-onyx/40 dark:text-bone/40 mb-2">Client & expédition</p>
+                  <p x-text="(o.customer.prenom||'')+' '+(o.customer.nom||'')"></p>
+                  <p class="text-onyx/55 dark:text-bone/55" x-text="o.customer.tel"></p>
+                  <p class="text-onyx/55 dark:text-bone/55" x-text="o.customer.email"></p>
+                  <p class="text-onyx/55 dark:text-bone/55" x-text="(o.customer.adresse||'')+', '+(o.customer.ville||'')"></p>
+                  <label class="flex items-center gap-2 mt-3 text-xs">
+                    <span class="text-onyx/45 dark:text-bone/45">Suivi :</span>
+                    <select :value="o.fulfillment" @change="setFulfillment(o, $event.target.value)" :disabled="o.status!=='completed'"
+                            class="bg-transparent border border-onyx/15 dark:border-bone/15 rounded-full px-3 py-1.5 text-xs outline-none dark:bg-graphite">
+                      <option value="a_preparer">À préparer</option>
+                      <option value="expediee">Expédiée</option>
+                      <option value="livree">Livrée</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <!-- Produits -->
+        <div x-show="adminTab==='products'" class="mt-8">
+          <template x-if="!editP">
+            <div>
+              <button @click="addProduct()" class="bg-solar hover:bg-solarsoft text-white text-sm font-semibold px-6 py-3 rounded-full transition active:scale-95">+ Ajouter un produit</button>
+              <div class="mt-5 space-y-2">
+                <template x-for="p in products" :key="'ap'+p.id">
+                  <div class="flex items-center gap-4 rounded-2xl border border-onyx/10 dark:border-bone/10 bg-white dark:bg-graphite p-3">
+                    <img :src="p.img[0]" alt="" class="w-14 h-14 rounded-xl object-cover bg-stone2 dark:bg-carbon" loading="lazy" />
+                    <div class="flex-1 min-w-0">
+                      <p class="text-sm font-medium truncate" x-text="p.name"></p>
+                      <p class="text-xs text-onyx/45 dark:text-bone/45" x-text="(p.cat==='sneakers'?'Sneakers':'Vêtements')+' · '+fmt(p.price)+' · stock '+p.sizes.reduce((n,s)=>n+s.stock,0)"></p>
+                    </div>
+                    <span x-show="p.badge" class="text-[10px] bg-onyx text-bone dark:bg-bone dark:text-onyx px-2.5 py-1 rounded-full" x-text="p.badge"></span>
+                    <button @click="editProduct(p)" class="text-sm border border-onyx/15 dark:border-bone/15 rounded-full px-4 py-2 hover:border-solar hover:text-solar transition shrink-0">Modifier</button>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+
+          <!-- Éditeur produit -->
+          <template x-if="editP">
+            <div class="rounded-3xl border border-onyx/10 dark:border-bone/10 bg-white dark:bg-graphite p-6">
+              <div class="flex items-center justify-between mb-5 flex-wrap gap-2">
+                <p class="font-display font-bold text-xl" x-text="products.some(x=>x.id===editP.id) ? 'Modifier — '+editP.name : 'Nouveau produit'"></p>
+                <button @click="editP=null" class="text-sm text-onyx/50 dark:text-bone/50 hover:text-solar">← Retour à la liste</button>
+              </div>
+              <div class="grid lg:grid-cols-2 gap-6 text-sm">
+                <div class="space-y-3">
+                  <label class="block"><span class="text-xs text-onyx/50 dark:text-bone/50">Nom</span>
+                    <input x-model="editP.name" class="mt-1 w-full rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-3 py-2.5 outline-none focus:border-solar" /></label>
+                  <div class="grid grid-cols-2 gap-3">
+                    <label class="block"><span class="text-xs text-onyx/50 dark:text-bone/50">Catégorie</span>
+                      <select x-model="editP.cat" @change="applySizesPreset()" class="mt-1 w-full rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-3 py-2.5 outline-none dark:bg-graphite">
+                        <option value="sneakers">Sneakers</option><option value="vetements">Vêtements</option>
+                      </select></label>
+                    <label class="block"><span class="text-xs text-onyx/50 dark:text-bone/50">Sous-titre</span>
+                      <input x-model="editP.tagline" class="mt-1 w-full rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-3 py-2.5 outline-none focus:border-solar" /></label>
+                  </div>
+                  <div class="grid grid-cols-3 gap-3">
+                    <label class="block"><span class="text-xs text-onyx/50 dark:text-bone/50">Prix (F CFA)</span>
+                      <input type="number" min="100" step="500" x-model.number="editP.price" class="mt-1 w-full rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-3 py-2.5 outline-none focus:border-solar" /></label>
+                    <label class="block"><span class="text-xs text-onyx/50 dark:text-bone/50">Ancien prix (barré)</span>
+                      <input type="number" min="0" step="500" x-model.number="editP.old" placeholder="—" class="mt-1 w-full rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-3 py-2.5 outline-none focus:border-solar" /></label>
+                    <label class="block"><span class="text-xs text-onyx/50 dark:text-bone/50">Badge</span>
+                      <input x-model="editP.badge" placeholder="Nouveau / −20 %…" class="mt-1 w-full rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-3 py-2.5 outline-none focus:border-solar" /></label>
+                  </div>
+                  <label class="block"><span class="text-xs text-onyx/50 dark:text-bone/50">Couleurs (séparées par des virgules : noir, blanc, orange, beige, bleu)</span>
+                    <input :value="Array.isArray(editP.colors)?editP.colors.join(', '):editP.colors" @input="editP.colors=$event.target.value"
+                           class="mt-1 w-full rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-3 py-2.5 outline-none focus:border-solar" /></label>
+                  <label class="block"><span class="text-xs text-onyx/50 dark:text-bone/50">Description</span>
+                    <textarea x-model="editP.desc" rows="3" class="mt-1 w-full rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-3 py-2.5 outline-none focus:border-solar"></textarea></label>
+                  <div>
+                    <span class="text-xs text-onyx/50 dark:text-bone/50">Stock par taille (0 = épuisé)</span>
+                    <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-1">
+                      <template x-for="(s,i) in editP.sizes" :key="'edsz'+i">
+                        <label class="block text-center">
+                          <span class="text-[11px] font-semibold" x-text="s.v"></span>
+                          <input type="number" min="0" max="999" x-model.number="s.stock"
+                                 class="w-full rounded-lg border border-onyx/15 dark:border-bone/15 bg-transparent px-1 py-1.5 text-center outline-none focus:border-solar" />
+                        </label>
+                      </template>
+                    </div>
+                  </div>
+                </div>
+                <div class="space-y-4">
+                  <template x-for="idx in [0,1]" :key="'slot'+idx">
+                    <div class="rounded-2xl border border-onyx/10 dark:border-bone/10 p-4">
+                      <p class="text-xs text-onyx/50 dark:text-bone/50 mb-2" x-text="idx===0 ? 'Photo principale' : 'Photo au survol'"></p>
+                      <div class="flex items-center gap-4">
+                        <img :src="editP.img[idx] || 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E'" alt=""
+                             class="w-24 h-24 rounded-xl object-cover bg-stone2 dark:bg-carbon shrink-0" />
+                        <div class="flex-1 min-w-0 space-y-2">
+                          <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="uploadImg($event, idx)" aria-label="Téléverser une photo" />
+                          <button type="button" @click="$el.parentElement.querySelector('input[type=file]').click()"
+                                  class="w-full bg-onyx dark:bg-bone text-bone dark:text-onyx text-xs font-semibold py-2.5 rounded-full hover:bg-solar hover:text-white dark:hover:bg-solar dark:hover:text-white transition">📷 Envoyer une photo</button>
+                          <input :value="editP.img[idx]" @input="editP.img[idx]=$event.target.value; editP.img=[...editP.img]" placeholder="…ou colle une URL d'image"
+                                 class="w-full rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-3 py-2 text-xs outline-none focus:border-solar" />
+                        </div>
+                      </div>
+                    </div>
+                  </template>
+                  <div class="flex gap-3 pt-2">
+                    <button @click="saveProduct()" :disabled="savingAdmin"
+                            class="flex-1 bg-solar hover:bg-solarsoft disabled:opacity-40 text-white font-semibold py-3.5 rounded-full transition active:scale-[0.98]"
+                            x-text="savingAdmin ? 'Enregistrement…' : 'Enregistrer et publier'"></button>
+                    <button x-show="products.some(x=>x.id===editP.id)" @click="delProduct(editP.id)"
+                            class="border border-onyx/15 dark:border-bone/15 hover:border-solar hover:text-solar text-sm px-5 rounded-full transition">Supprimer</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <!-- Réglages -->
+        <div x-show="adminTab==='settings'" class="mt-8">
+          <template x-if="adminSettings">
+            <div class="grid lg:grid-cols-2 gap-6">
+              <div class="rounded-3xl border border-onyx/10 dark:border-bone/10 bg-white dark:bg-graphite p-6 space-y-4 text-sm">
+                <p class="font-display font-bold text-lg">Livraison & annonces</p>
+                <label class="block"><span class="text-xs text-onyx/50 dark:text-bone/50">Livraison express offerte à partir de (F CFA)</span>
+                  <input type="number" min="0" step="1000" x-model.number="adminSettings.freeShip" class="mt-1 w-full rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-3 py-2.5 outline-none focus:border-solar" /></label>
+                <label class="block"><span class="text-xs text-onyx/50 dark:text-bone/50">Frais express sous ce seuil (F CFA)</span>
+                  <input type="number" min="0" step="500" x-model.number="adminSettings.shipExpress" class="mt-1 w-full rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-3 py-2.5 outline-none focus:border-solar" /></label>
+                <div>
+                  <span class="text-xs text-onyx/50 dark:text-bone/50">Messages de la barre d'annonce</span>
+                  <template x-for="(a,i) in adminSettings.annonces" :key="'ann'+i">
+                    <input :value="adminSettings.annonces[i]" @input="adminSettings.annonces[i]=$event.target.value"
+                           class="mt-2 w-full rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-3 py-2.5 outline-none focus:border-solar" />
+                  </template>
+                </div>
+              </div>
+              <div class="rounded-3xl border border-onyx/10 dark:border-bone/10 bg-white dark:bg-graphite p-6 text-sm">
+                <p class="font-display font-bold text-lg mb-4">Codes promo</p>
+                <template x-for="[c,v] in Object.entries(adminSettings.promos)" :key="'pr'+c">
+                  <div class="flex items-center gap-3 py-2 border-b border-onyx/5 dark:border-bone/5">
+                    <span class="font-mono font-semibold" x-text="c"></span>
+                    <span class="text-solar font-semibold" x-text="'−'+v+' %'"></span>
+                    <button @click="delPromoCode(c)" class="ml-auto text-xs text-onyx/40 dark:text-bone/40 hover:text-solar">Supprimer</button>
+                  </div>
+                </template>
+                <div class="flex gap-2 mt-4">
+                  <input x-model="newPromo.code" placeholder="CODE" class="flex-1 rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-3 py-2.5 outline-none focus:border-solar uppercase min-w-0" />
+                  <input type="number" min="1" max="90" x-model.number="newPromo.pct" class="w-20 rounded-xl border border-onyx/15 dark:border-bone/15 bg-transparent px-3 py-2.5 outline-none focus:border-solar" aria-label="Pourcentage" />
+                  <button @click="addPromoCode()" class="border border-onyx/15 dark:border-bone/15 rounded-xl px-4 hover:border-solar hover:text-solar transition">+</button>
+                </div>
+                <button @click="saveSettings()" :disabled="savingAdmin"
+                        class="w-full mt-6 bg-solar hover:bg-solarsoft disabled:opacity-40 text-white font-semibold py-3.5 rounded-full transition active:scale-[0.98]"
+                        x-text="savingAdmin ? 'Enregistrement…' : 'Enregistrer les réglages'"></button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </template>
+  </section>
+  </main>
+
+  <!-- ============================ PANIER (drawer) ============================ -->
+  <div x-show="drawerOpen" class="fixed inset-0 z-50" role="dialog" aria-label="Panier">
+    <div x-show="drawerOpen" x-transition.opacity.duration.250ms class="absolute inset-0 bg-onyx/50 backdrop-blur-sm" @click="drawerOpen=false"></div>
+    <aside x-show="drawerOpen"
+           x-transition:enter="transition duration-350 cubic-bezier(.22,1,.36,1)" x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
+           x-transition:leave="transition duration-250" x-transition:leave-start="translate-x-0" x-transition:leave-end="translate-x-full"
+           class="absolute right-0 top-0 h-full w-full max-w-md bg-bone dark:bg-graphite flex flex-col shadow-2xl">
+      <div class="flex items-center justify-between px-6 py-5 border-b border-onyx/10 dark:border-bone/10">
+        <h2 class="font-display font-bold text-lg">Panier <span class="text-onyx/40 dark:text-bone/40" x-text="'('+cartCount()+')'"></span></h2>
+        <button @click="drawerOpen=false" class="p-2 hover:text-solar" aria-label="Fermer le panier">✕</button>
+      </div>
+
+      <!-- Progression livraison offerte -->
+      <div class="px-6 py-4 border-b border-onyx/10 dark:border-bone/10" x-show="cart.length">
+        <p class="text-xs mb-2" x-html="cartTotal()>=freeShip
+            ? '🎉 <b>Livraison express offerte !</b>'
+            : 'Plus que <b>'+fmt(freeShip-cartTotal())+'</b> pour la livraison express offerte'"></p>
+        <div class="h-1.5 rounded-full bg-onyx/10 dark:bg-bone/10 overflow-hidden">
+          <div class="h-full bg-solar rounded-full transition-all duration-500" :style="'width:'+Math.min(100, cartTotal()/freeShip*100)+'%'"></div>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto px-6 py-4 space-y-5">
+        <template x-if="!cart.length">
+          <div class="text-center py-16">
+            <p class="text-4xl mb-4">🛒</p>
+            <p class="font-medium">Ton panier est vide</p>
+            <p class="text-sm text-onyx/50 dark:text-bone/50 mt-1">Les drops partent vite…</p>
+            <button @click="drawerOpen=false; go('#/catalogue')" class="mt-6 bg-solar text-white text-sm font-semibold px-7 py-3 rounded-full active:scale-95 transition">Explorer</button>
+          </div>
+        </template>
+        <template x-for="(l,i) in cart" :key="'cart'+i">
+          <div class="flex gap-4">
+            <a :href="'#/produit/'+l.id" @click="drawerOpen=false"><img :src="l.img" alt="" class="w-20 h-20 rounded-xl object-cover bg-stone2 dark:bg-carbon" /></a>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-medium truncate" x-text="l.name"></p>
+              <p class="text-xs text-onyx/50 dark:text-bone/50 mt-0.5" x-text="'Taille '+l.size"></p>
+              <div class="flex items-center gap-3 mt-2">
+                <div class="flex items-center border border-onyx/15 dark:border-bone/15 rounded-full text-sm">
+                  <button class="px-2.5 py-1 hover:text-solar" @click="qty(i,-1)" aria-label="Réduire la quantité">−</button>
+                  <span class="w-5 text-center text-xs" x-text="l.qty"></span>
+                  <button class="px-2.5 py-1 hover:text-solar" @click="qty(i,1)" aria-label="Augmenter la quantité">+</button>
+                </div>
+                <button class="text-[11px] text-onyx/40 dark:text-bone/40 underline underline-offset-2 hover:text-solar" @click="removeCart(i)">Retirer</button>
+              </div>
+            </div>
+            <p class="text-sm font-display font-bold" x-text="fmt(l.price*l.qty)"></p>
+          </div>
+        </template>
+
+        <!-- Upsell -->
+        <div x-show="cart.length && upsell()" class="rounded-2xl bg-stone2 dark:bg-carbon p-3 flex items-center gap-3">
+          <img :src="upsell()?.img[0]" alt="" class="w-12 h-12 rounded-lg object-cover" />
+          <div class="flex-1 min-w-0 text-xs">
+            <p class="font-medium truncate">On l'ajoute ? <span x-text="upsell()?.name"></span></p>
+            <p class="text-onyx/50 dark:text-bone/50" x-text="upsell() && fmt(upsell().price)"></p>
+          </div>
+          <button @click="quickAdd(upsell())" class="text-xs font-semibold bg-onyx dark:bg-bone text-bone dark:text-onyx rounded-full px-4 py-2 hover:bg-solar hover:text-white dark:hover:bg-solar dark:hover:text-white transition active:scale-95">+ Ajouter</button>
+        </div>
+      </div>
+
+      <div class="border-t border-onyx/10 dark:border-bone/10 px-6 py-5 space-y-3" x-show="cart.length">
+        <div class="flex justify-between text-sm"><span class="text-onyx/55 dark:text-bone/55">Sous-total</span><span class="font-display font-black text-lg" x-text="fmt(cartTotal())"></span></div>
+        <button @click="drawerOpen=false; go('#/checkout')" class="w-full bg-solar hover:bg-solarsoft text-white font-bold text-sm py-4 rounded-full transition active:scale-[0.98]">Passer au paiement →</button>
+        <p class="text-center text-[11px] text-onyx/40 dark:text-bone/40">🔒 Paiement sécurisé · Retours 30 jours</p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Toast -->
+  <div x-show="toast" x-transition:enter="transition duration-300" x-transition:enter-start="opacity-0 translate-y-4" x-transition:enter-end="opacity-100 translate-y-0"
+       x-transition:leave="transition duration-200" x-transition:leave-end="opacity-0 translate-y-4"
+       class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-onyx dark:bg-bone text-bone dark:text-onyx text-sm font-medium px-5 py-3 rounded-full shadow-2xl flex items-center gap-2"
+       role="status" aria-live="polite">
+    <span class="text-solar">●</span> <span x-text="toast"></span>
+  </div>
+
+  <!-- ============================ FOOTER ============================ -->
+  <footer class="bg-onyx text-bone mt-4">
+    <div class="max-w-shell mx-auto px-4 sm:px-6 py-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-10">
+      <div>
+        <svg viewBox="203 118 196 114" class="h-32 w-auto" role="img" aria-label="FLEXSTORE — Conçu pour la ville, taillé pour la nuit, by Zinga">
+          <g font-family="'Bodoni MT', Didot, Georgia, 'Times New Roman', serif" font-weight="700" transform="translate(300 0) scale(0.616 1) translate(-300 0)">
+            <text x="167" y="172" font-size="64" text-anchor="middle" fill="currentColor">F</text>
+            <text x="206" y="170" font-size="56" text-anchor="middle" fill="currentColor">L</text>
+            <text x="241" y="167" font-size="49" text-anchor="middle" fill="currentColor">E</text>
+            <text x="272" y="165" font-size="44" text-anchor="middle" fill="currentColor">X</text>
+            <text x="300" y="164" font-size="41" text-anchor="middle" fill="#d40000">S</text>
+            <text x="328" y="165" font-size="44" text-anchor="middle" fill="#d40000">T</text>
+            <text x="359" y="167" font-size="49" text-anchor="middle" fill="#d40000">O</text>
+            <text x="394" y="170" font-size="56" text-anchor="middle" fill="#d40000">R</text>
+            <text x="433" y="172" font-size="64" text-anchor="middle" fill="#d40000">E</text>
+          </g>
+          <text x="382" y="126" font-family="'Bodoni MT', Didot, Georgia, 'Times New Roman', serif" font-size="6" font-style="italic" fill="currentColor" opacity="0.8" text-anchor="middle">By Zinga</text>
+          <g font-family="'Bodoni MT', Didot, Georgia, 'Times New Roman', serif" font-size="9" fill="currentColor" opacity="0.9" text-anchor="middle">
+            <text x="300" y="178" textLength="92" lengthAdjust="spacing">Conçu pour la ville</text>
+            <text x="300" y="190" textLength="92" lengthAdjust="spacing">Taillé pour la nuit</text>
+          </g>
+          <path d="M 345,191 Q 346,202 357,209" fill="none" stroke="currentColor" stroke-width="0.8" opacity="0.8"/>
+          <g transform="rotate(18 373 214)">
+            <rect x="352" y="206" width="42" height="16" rx="2.5" fill="#d40000" stroke="#9b0000" stroke-width="0.6"/>
+            <circle cx="356.5" cy="214" r="1.6" fill="#f4efe7"/>
+            <text x="376" y="212.5" font-family="Arial, Helvetica, sans-serif" font-size="5.2" font-weight="700" fill="#ffffff" text-anchor="middle" letter-spacing="0.3">AIR JORDAN</text>
+            <text x="376" y="219" font-family="Arial, Helvetica, sans-serif" font-size="3.8" fill="#ffffff" text-anchor="middle" letter-spacing="0.8">&#215; BALDWIN</text>
+          </g>
+        </svg>
+        <p class="text-sm text-bone/50 mt-3 leading-relaxed">Sneakers & habillement premium. Conçu pour la ville, fait pour durer.</p>
+        <div class="flex gap-3 mt-5 text-bone/60">
+          <a href="#" class="hover:text-solar transition" aria-label="Instagram">Instagram</a>
+          <a href="#" class="hover:text-solar transition" aria-label="TikTok">TikTok</a>
+          <a href="#" class="hover:text-solar transition" aria-label="YouTube">YouTube</a>
+        </div>
+      </div>
+      <nav aria-label="Boutique">
+        <p class="text-[11px] uppercase tracking-widest text-bone/40 mb-4">Boutique</p>
+        <ul class="space-y-2.5 text-sm text-bone/70">
+          <li><a href="#/catalogue?cat=sneakers" class="hover:text-solar transition">Sneakers</a></li>
+          <li><a href="#/catalogue?cat=vetements" class="hover:text-solar transition">Vêtements</a></li>
+          <li><a href="#/catalogue?promo=1" class="hover:text-solar transition">Promotions</a></li>
+          <li><a href="#/favoris" class="hover:text-solar transition">Mes favoris</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Aide">
+        <p class="text-[11px] uppercase tracking-widest text-bone/40 mb-4">Aide</p>
+        <ul class="space-y-2.5 text-sm text-bone/70">
+          <li><a href="#" class="hover:text-solar transition">Livraison & retours</a></li>
+          <li><a href="#" class="hover:text-solar transition">Guide des tailles</a></li>
+          <li><a href="#" class="hover:text-solar transition">Suivre ma commande</a></li>
+          <li><a href="#" class="hover:text-solar transition">Nous contacter</a></li>
+        </ul>
+      </nav>
+      <div>
+        <p class="text-[11px] uppercase tracking-widest text-bone/40 mb-4">Garanties</p>
+        <ul class="space-y-2.5 text-sm text-bone/70">
+          <li>⚡ Livraison express 24 h</li>
+          <li>↩ Retours gratuits 30 jours</li>
+          <li>🔒 Paiement 100 % sécurisé</li>
+          <li>★ 12 480 avis vérifiés — 4,9/5</li>
+        </ul>
+      </div>
+    </div>
+    <div class="border-t border-bone/10">
+      <div class="max-w-shell mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center gap-3 justify-between text-[11px] text-bone/40">
+        <p>© 2026 FLEX STORE — Tous droits réservés · CGV · Confidentialité · Cookies · <a href="#/admin" class="opacity-50 hover:opacity-100 hover:text-solar transition">Gérance</a></p>
+        <p>VISA · Mastercard ·  Pay · G Pay · PayPal</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===== Comparateur : barre + modale ===== -->
+  <div x-show="compare.length && route==='catalogue'" x-transition
+       class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 bg-onyx dark:bg-bone text-bone dark:text-onyx rounded-full shadow-2xl pl-5 pr-2 py-2 flex items-center gap-3">
+    <span class="text-sm font-medium">Comparer <span x-text="'('+compare.length+'/3)'"></span></span>
+    <button @click="compareOpen=true" :disabled="compare.length<2"
+            class="bg-solar text-white text-sm font-semibold px-5 py-2 rounded-full disabled:opacity-40 active:scale-95 transition">Lancer →</button>
+    <button @click="compare=[]" class="text-xs opacity-60 hover:opacity-100 px-2" aria-label="Vider la comparaison">✕</button>
+  </div>
+  <div x-show="compareOpen" x-transition.opacity class="fixed inset-0 z-50 bg-onyx/60 backdrop-blur-sm flex items-center justify-center p-4"
+       @click.self="compareOpen=false" role="dialog" aria-label="Comparaison de produits">
+    <div class="bg-bone dark:bg-graphite rounded-3xl max-w-3xl w-full p-6 sm:p-8 max-h-[85vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-6">
+        <h3 class="font-display font-bold text-xl">Comparaison</h3>
+        <button @click="compareOpen=false" class="p-2 hover:text-solar" aria-label="Fermer">✕</button>
+      </div>
+      <div class="grid gap-4" :class="'grid-cols-'+compare.length">
+        <template x-for="id in compare" :key="'cmp'+id">
+          <div class="text-sm">
+            <img :src="prodById(id)?.img[0]" :alt="prodById(id)?.name" class="rounded-2xl aspect-square object-cover w-full bg-stone2 dark:bg-carbon" />
+            <p class="font-semibold mt-3" x-text="prodById(id)?.name"></p>
+            <dl class="mt-2 space-y-1.5 text-xs text-onyx/60 dark:text-bone/60">
+              <div class="flex justify-between"><dt>Prix</dt><dd class="font-display font-bold text-onyx dark:text-bone" x-text="fmt(prodById(id)?.price)"></dd></div>
+              <div class="flex justify-between"><dt>Note</dt><dd class="text-solar" x-text="'★ '+prodById(id)?.rating"></dd></div>
+              <div class="flex justify-between"><dt>Avis</dt><dd x-text="prodById(id)?.nrev"></dd></div>
+              <div class="flex justify-between"><dt>Tailles dispo</dt><dd x-text="prodById(id)?.sizes.filter(s=>s.stock).length"></dd></div>
+              <div class="flex justify-between"><dt>Éco-conçu</dt><dd>✔ 78 % recyclé</dd></div>
+            </dl>
+            <a :href="'#/produit/'+id" @click="compareOpen=false" class="block text-center mt-3 bg-onyx dark:bg-bone text-bone dark:text-onyx text-xs font-semibold py-2.5 rounded-full hover:bg-solar hover:text-white dark:hover:bg-solar dark:hover:text-white transition">Voir</a>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================ DONNÉES + LOGIQUE ============================ -->
+  <script>
+    const U = (id, w=800) => `https://images.unsplash.com/${id}?w=${w}&q=80`;
+    const sz = (vals, out=[], low=[]) => vals.map(v => ({ v, stock: out.includes(v) ? 0 : (low.includes(v) ? 1 : 8) }));
+
+    function shop() {
+      return {
+        /* ---------- état ---------- */
+        dark: localStorage.getItem('flex.dark') === '1' || (!localStorage.getItem('flex.dark') && matchMedia('(prefers-color-scheme: dark)').matches),
+        route: 'home', param: null, qsp: {},
+        drawerOpen: false, searchOpen: false, megaOpen: null, mobileNav: false, filtersOpen: false,
+        sizeGuide: false, compareOpen: false, newsOk: false, sizeErr: false,
+        query: '', toast: '', toastT: null, annonceIdx: 0,
+        annonces: ['Livraison express offerte dès 50 000 F · Retours 30 jours', 'Paiement Wave & Orange Money disponible', 'Code FLEX10 : −10 % sur ta première commande'],
+        freeShip: 50000, paying: false,
+        cart: [], wishlist: [], viewed: [], compare: [],
+        f: { cat: '', sizes: [], maxPrice: 130000, color: '', promo: false, sort: 'reco' },
+        shown: 9, gIdx: 0, selSize: null, acc: 0, footCm: null,
+        co: { email: '', tel: '', prenom: '', nom: '', adresse: '', cp: '', ville: '', ship: 'express', pay: 'wave' },
+        promoIn: '', promoOk: false, promoCode: '', promoPct: 0, orderDone: false, orderNo: '',
+        shipExpress: 3000, channels: {},
+        adminTok: localStorage.getItem('flex.admintok') || '', adminPass: '', adminErr: '', adminTab: 'dash',
+        adminOrders: [], adminSettings: null, editP: null, savingAdmin: false, newPromo: { code: '', pct: 10 },
+
+        menu: [
+          { key: 'sneakers', label: 'Sneakers', featured: 3, cols: [
+            { t: 'Par usage', links: [
+              { t: 'Running urbain', h: '#/catalogue?cat=sneakers' }, { t: 'Court & lifestyle', h: '#/catalogue?cat=sneakers' },
+              { t: 'Trail & outdoor', h: '#/catalogue?cat=sneakers' }, { t: 'Toutes les sneakers', h: '#/catalogue?cat=sneakers' }] },
+            { t: 'En ce moment', links: [
+              { t: 'Drop 07 — nouveautés', h: '#/catalogue?cat=sneakers' }, { t: 'Meilleures ventes', h: '#/catalogue?cat=sneakers' },
+              { t: 'Promotions', h: '#/catalogue?promo=1' }] },
+            { t: 'Aide', links: [{ t: 'Guide des tailles', h: '#/catalogue?cat=sneakers' }, { t: 'Entretien sneakers', h: '#/catalogue?cat=sneakers' }] } ] },
+          { key: 'vetements', label: 'Vêtements', featured: 9, cols: [
+            { t: 'Pièces', links: [
+              { t: 'Hoodies & sweats', h: '#/catalogue?cat=vetements' }, { t: 'Tee-shirts', h: '#/catalogue?cat=vetements' },
+              { t: 'Vestes', h: '#/catalogue?cat=vetements' }, { t: 'Pantalons & cargos', h: '#/catalogue?cat=vetements' }] },
+            { t: 'En ce moment', links: [
+              { t: 'Capsule hiver', h: '#/catalogue?cat=vetements' }, { t: 'Meilleures ventes', h: '#/catalogue?cat=vetements' },
+              { t: 'Promotions', h: '#/catalogue?promo=1' }] },
+            { t: 'Aide', links: [{ t: 'Guide des coupes', h: '#/catalogue?cat=vetements' }, { t: 'Conseils matières', h: '#/catalogue?cat=vetements' }] } ] },
+        ],
+
+        products: [
+          { id: 1, name: 'Runner Solar 01', cat: 'sneakers', tagline: 'Running urbain', price: 95000, old: null, badge: 'Nouveau', rating: 4.9, nrev: 1240, colors: ['orange', 'noir'], sizes: sz([40,41,42,43,44,45], [41], [45]), desc: 'Notre best-seller absolu : mousse retour d\'énergie, tige en mesh recyclé, semelle gomme naturelle. Pensée pour 10 000 km.', img: [U('photo-1542291026-7eec264c27ff'), U('photo-1549298916-b41d501d3772')] },
+          { id: 2, name: 'Court Blanc', cat: 'sneakers', tagline: 'Lifestyle minimal', price: 75000, old: null, badge: null, rating: 4.8, nrev: 980, colors: ['blanc'], sizes: sz([40,41,42,43,44,45], [], [40]), desc: 'Le blanc parfait n\'existait pas, alors on l\'a fait. Cuir de pomme, doublure coton bio, propre avec tout.', img: [U('photo-1525966222134-fcfa99b8ae77'), U('photo-1560769629-975ec94e6a86')] },
+          { id: 3, name: 'Midnight Pro', cat: 'sneakers', tagline: 'Édition nuit', price: 115000, old: null, badge: 'Édition limitée', rating: 5.0, nrev: 312, colors: ['noir'], sizes: sz([40,41,42,43,44,45], [44,45], [43]), desc: 'Drop 07. Tige noir total, détails réfléchissants 3M, numérotée à la main. 500 paires, pas une de plus.', img: [U('photo-1514989940723-e8e51635b782'), U('photo-1605348532760-6753d2c43329')] },
+          { id: 4, name: 'Street Atlas', cat: 'sneakers', tagline: 'Skate & street', price: 65000, old: 85000, badge: '−23 %', rating: 4.6, nrev: 2105, colors: ['blanc', 'beige'], sizes: sz([40,41,42,43,44,45]), desc: 'Renforts suède aux zones d\'abrasion, semelle cupsole. La paire qui encaisse tout.', img: [U('photo-1595950653106-6c9ebd614d3a'), U('photo-1600185365926-3a2ce3cdb9eb')] },
+          { id: 5, name: 'Volt Trail', cat: 'sneakers', tagline: 'Trail & outdoor', price: 99000, old: null, badge: null, rating: 4.7, nrev: 640, colors: ['orange', 'bleu'], sizes: sz([40,41,42,43,44,45], [40]), desc: 'Crampons 5 mm, membrane imperméable recyclée, maintien talon renforcé. La ville n\'est qu\'un terrain parmi d\'autres.', img: [U('photo-1606107557195-0e29a4b5b4aa'), U('photo-1539185441755-769473a23570')] },
+          { id: 6, name: 'Retro 84', cat: 'sneakers', tagline: 'Héritage', price: 89000, old: null, badge: null, rating: 4.8, nrev: 1530, colors: ['blanc', 'bleu'], sizes: sz([40,41,42,43,44,45], [], [44]), desc: 'La silhouette de 1984, les matières de 2026. Nylon recyclé, suède régénéré, mousse nouvelle génération.', img: [U('photo-1552346154-21d32810aba3'), U('photo-1543508282-6319a3e2621f')] },
+          { id: 7, name: 'Hoodie Onyx', cat: 'vetements', tagline: 'Coton bio 480 g', price: 55000, old: null, badge: null, rating: 4.9, nrev: 1820, colors: ['noir'], sizes: sz(['XS','S','M','L','XL'], [], ['XL']), desc: 'Molleton 480 g/m², coupe boxy, capuche doublée. Le hoodie qu\'on te volera.', img: [U('photo-1556821840-3a63f95609a7'), U('photo-1620799140408-edc6dcb6d633')] },
+          { id: 8, name: 'Tee Essential', cat: 'vetements', tagline: 'Coton bio 220 g', price: 25000, old: null, badge: null, rating: 4.7, nrev: 3240, colors: ['blanc', 'noir', 'beige'], sizes: sz(['XS','S','M','L','XL']), desc: 'Jersey 220 g, col qui ne se détend pas, coupe droite. Acheté une fois, racheté en trois couleurs.', img: [U('photo-1521572163474-6864f9cf17ab'), U('photo-1576566588028-4147f3842f27')] },
+          { id: 9, name: 'Veste Sahel', cat: 'vetements', tagline: 'Technique 3 couches', price: 125000, old: null, badge: 'Nouveau', rating: 4.9, nrev: 215, colors: ['beige', 'noir'], sizes: sz(['S','M','L','XL'], ['XL']), desc: 'Coupe-vent 3 couches déperlant, coutures étanchées, capuche ajustable une main. Du studio au déluge.', img: [U('photo-1551028719-00167b16eac5'), U('photo-1591047139829-d91aecb6caea')] },
+          { id: 10, name: 'Cargo Flex', cat: 'vetements', tagline: 'Ripstop stretch', price: 49000, old: 61000, badge: '−20 %', rating: 4.6, nrev: 890, colors: ['beige', 'noir'], sizes: sz(['S','M','L','XL']), desc: 'Ripstop stretch, 6 poches dont une invisible zippée, ourlets ajustables. Le cargo enfin bien coupé.', img: [U('photo-1542272604-787c3835535d'), U('photo-1473966968600-fa801b869a1a')] },
+          { id: 11, name: 'Sweat Crew', cat: 'vetements', tagline: 'Molleton brossé', price: 42000, old: null, badge: null, rating: 4.8, nrev: 1105, colors: ['beige', 'bleu'], sizes: sz(['XS','S','M','L','XL'], [], ['S']), desc: 'Col rond, molleton brossé ultra-doux, bords-côtes résistants. Le basique au-dessus des basiques.', img: [U('photo-1434389677669-e08b4cac3105'), U('photo-1618354691373-d851c5c3a990')] },
+          { id: 12, name: 'Casquette FLX', cat: 'vetements', tagline: 'Accessoire', price: 18000, old: null, badge: null, rating: 4.7, nrev: 760, colors: ['noir', 'orange'], sizes: sz(['Unique']), desc: 'Sergé de coton bio, broderie ton sur ton, boucle laiton. La touche finale.', img: [U('photo-1588850561407-ed78c282e89b'), U('photo-1521369909029-2afed882baee')] },
+        ],
+
+        ugc: [
+          { img: U('photo-1483721310020-03333e577078', 600), txt: 'Mes Runner Solar après 6 mois de skate quotidien : impeccables.', who: 'Lucas, Paris' },
+          { img: U('photo-1529139574466-a303027c1d8b', 600), txt: 'Le hoodie Onyx est devenu mon uniforme. La matière est incroyable.', who: 'Sara, Lyon' },
+          { img: U('photo-1519345182560-3f2917c472ef', 600), txt: 'Échange de taille en 48 h, sans aucune question. Service exceptionnel.', who: 'Adama, Dakar' },
+        ],
+        pool: [
+          { who: 'Yacine D.', stars: 5, txt: 'Qualité au-dessus de tout ce que j\'ai pu avoir. Confort dingue dès le premier jour, aucune période de rodage.' },
+          { who: 'Awa N.', stars: 5, txt: 'Commandé à 14 h, reçu le lendemain à 10 h. Les finitions sont parfaites et la coupe est exactement comme sur les photos.' },
+          { who: 'Mehdi K.', stars: 4, txt: 'Très beau produit, conforme. Je confirme le conseil : prends la demi-taille au-dessus si tu hésites.' },
+        ],
+
+        /* ---------- cycle de vie ---------- */
+        init() {
+          try {
+            this.cart = JSON.parse(localStorage.getItem('flex.cart') || '[]');
+            this.wishlist = JSON.parse(localStorage.getItem('flex.wish') || '[]');
+            this.viewed = JSON.parse(localStorage.getItem('flex.viewed') || '[]');
+          } catch (e) { /* stockage corrompu : on repart à zéro */ }
+          this.loadConfig();
+          document.documentElement.classList.toggle('dark', this.dark);
+          this.$watch('dark', v => { document.documentElement.classList.toggle('dark', v); localStorage.setItem('flex.dark', v ? '1' : '0'); });
+          this.$watch('cart', v => localStorage.setItem('flex.cart', JSON.stringify(v)));
+          this.$watch('wishlist', v => localStorage.setItem('flex.wish', JSON.stringify(v)));
+          window.addEventListener('hashchange', () => this.onhash());
+          this.onhash();
+          setInterval(() => this.annonceIdx = (this.annonceIdx + 1) % this.annonces.length, 4000);
+        },
+        onhash() {
+          const wasCheckout = this.route === 'checkout';
+          const [path, qs] = location.hash.replace(/^#\/?/, '').split('?');
+          const seg = (path || '').split('/').filter(Boolean);
+          this.qsp = Object.fromEntries(new URLSearchParams(qs || ''));
+          this.megaOpen = null; this.mobileNav = false; this.searchOpen = false;
+          if (!seg.length) this.route = 'home';
+          else if (seg[0] === 'catalogue') {
+            this.route = 'catalogue'; this.shown = 9;
+            this.f.cat = this.qsp.cat || '';
+            this.f.promo = this.qsp.promo === '1';
+          }
+          else if (seg[0] === 'produit') {
+            this.route = 'produit'; this.param = +seg[1];
+            this.gIdx = 0; this.selSize = null; this.sizeErr = false; this.acc = 0;
+            this.viewed = [this.param, ...this.viewed.filter(i => i !== this.param)].slice(0, 8);
+            localStorage.setItem('flex.viewed', JSON.stringify(this.viewed));
+          }
+          else if (seg[0] === 'favoris') this.route = 'favoris';
+          else if (seg[0] === 'admin') { this.route = 'admin'; if (this.adminTok) this.loadAdmin(); }
+          else if (seg[0] === 'checkout') {
+            this.route = 'checkout';
+            if (this.qsp.paid === '1' && this.qsp.ref) this.confirmReturn(this.qsp.ref);
+            else if (this.qsp.cancel) this.showToast('Paiement annulé — ton panier est intact');
+            else if (this.qsp.pending) this.showToast('Paiement en cours de confirmation…');
+          }
+          else this.route = 'home';
+          if (wasCheckout && this.route !== 'checkout') this.orderDone = false;
+          window.scrollTo({ top: 0 });
+          this.$nextTick(() => observeReveals());
+        },
+        go(h) { location.hash = h; },
+        /* Catalogue + réglages servis par le serveur (source unique des prix).
+           Hors serveur, le catalogue embarqué ci-dessous sert de secours. */
+        async loadConfig() {
+          try {
+            const d = await (await fetch('/api/config')).json();
+            if (Array.isArray(d.products) && d.products.length) this.products = d.products;
+            if (d.settings) {
+              this.freeShip = d.settings.freeShip ?? this.freeShip;
+              this.shipExpress = d.settings.shipExpress ?? this.shipExpress;
+              if (d.settings.annonces && d.settings.annonces.length) this.annonces = d.settings.annonces;
+            }
+            this.channels = d.channels || {};
+          } catch (e) { /* fichier ouvert sans serveur : on garde les valeurs embarquées */ }
+        },
+
+        /* ---------- catalogue ---------- */
+        prodById(id) { return this.products.find(p => p.id === id); },
+        prod() { return this.prodById(this.param); },
+        allSizes() {
+          if (this.f.cat === 'sneakers') return [40,41,42,43,44,45];
+          if (this.f.cat === 'vetements') return ['XS','S','M','L','XL'];
+          return [40,41,42,43,44,45,'XS','S','M','L','XL'];
+        },
+        toggleSize(s) { this.f.sizes = this.f.sizes.includes(s) ? this.f.sizes.filter(x => x !== s) : [...this.f.sizes, s]; },
+        resetFilters() { this.f = { cat: this.f.cat, sizes: [], maxPrice: 130000, color: '', promo: false, sort: 'reco' }; },
+        activeFilters() { return this.f.sizes.length + (this.f.promo ? 1 : 0) + (this.f.color ? 1 : 0) + (this.f.maxPrice < 130000 ? 1 : 0); },
+        catLabel() { return this.f.promo ? 'Promotions' : this.f.cat === 'sneakers' ? 'Sneakers' : this.f.cat === 'vetements' ? 'Vêtements' : 'Tout le catalogue'; },
+        filtered() {
+          let r = this.products.filter(p =>
+            (!this.f.cat || p.cat === this.f.cat) &&
+            (!this.f.promo || p.old) &&
+            (!this.f.color || p.colors.includes(this.f.color)) &&
+            p.price <= this.f.maxPrice &&
+            (!this.f.sizes.length || p.sizes.some(s => s.stock && this.f.sizes.some(fs => String(fs) === String(s.v))))
+          );
+          const by = {
+            priceAsc: (a, b) => a.price - b.price, priceDesc: (a, b) => b.price - a.price,
+            rating: (a, b) => b.rating - a.rating, new: (a, b) => (b.badge === 'Nouveau') - (a.badge === 'Nouveau'),
+            reco: (a, b) => b.nrev * b.rating - a.nrev * a.rating,
+          };
+          return [...r].sort(by[this.f.sort] || by.reco);
+        },
+        trending() { return [...this.products].sort((a, b) => b.nrev - a.nrev).slice(0, 6); },
+        recos() {
+          if (!this.viewed.length) return this.products.filter(p => p.badge).concat(this.products).slice(0, 4);
+          const cats = this.viewed.map(id => this.prodById(id)?.cat);
+          return [...this.products]
+            .filter(p => p.id !== this.viewed[0])
+            .sort((a, b) => cats.includes(b.cat) - cats.includes(a.cat) || b.rating - a.rating)
+            .slice(0, 4);
+        },
+        completeLook(p) { return this.products.filter(x => x.cat !== p.cat).slice(0, 4); },
+        upsell() { return this.products.find(p => p.price < 30000 && !this.cart.some(l => l.id === p.id)); },
+        searchResults() {
+          /* Recherche tolérante : accents ignorés, mots vides filtrés, préfixes acceptés
+             (« blanches » trouve « blanc », « édition » trouve « Édition limitée ») */
+          const norm = x => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+          const stop = ['pour', 'les', 'des', 'de', 'la', 'le', 'un', 'une', 'avec', 'et', 'en', 'du'];
+          const toks = norm(this.query.trim()).split(/\s+/).filter(t => t.length > 1 && !stop.includes(t));
+          if (!toks.length) return [];
+          return this.products.filter(p => {
+            const hay = norm(p.name + ' ' + p.tagline + ' ' + p.cat + ' ' + p.colors.join(' ') + ' ' + p.desc + (p.badge || ''));
+            return toks.some(t => hay.includes(t) || (t.length >= 4 && hay.includes(t.slice(0, 4))));
+          }).slice(0, 6);
+        },
+        toggleCompare(id) {
+          if (this.compare.includes(id)) this.compare = this.compare.filter(x => x !== id);
+          else if (this.compare.length >= 3) this.showToast('3 produits max en comparaison');
+          else this.compare.push(id);
+        },
+
+        /* ---------- panier ---------- */
+        cartCount() { return this.cart.reduce((n, l) => n + l.qty, 0); },
+        cartTotal() { return this.cart.reduce((n, l) => n + l.price * l.qty, 0); },
+        shipCost() { return this.co.ship === 'standard' || this.cartTotal() >= this.freeShip ? 0 : this.shipExpress; },
+        grandTotal() { const t = this.cartTotal(); return t - (this.promoOk ? Math.round(t * this.promoPct / 100) : 0) + (this.cart.length ? this.shipCost() : 0); },
+        pushLine(p, size) {
+          const ex = this.cart.find(l => l.id === p.id && l.size === size);
+          if (ex) ex.qty++; else this.cart.push({ id: p.id, name: p.name, price: p.price, img: p.img[0], size, qty: 1 });
+          this.cart = [...this.cart];
+          navigator.vibrate && navigator.vibrate(10);
+          const b = this.$refs.cartBadge; if (b) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+        },
+        addCart(p) {
+          if (!this.selSize) { this.sizeErr = true; return; }
+          this.sizeErr = false;
+          this.pushLine(p, this.selSize);
+          this.drawerOpen = true;
+        },
+        quickAdd(p) {
+          const s = p.sizes.find(s => s.stock);
+          if (!s) return this.showToast('Victime de son succès — épuisé');
+          this.pushLine(p, s.v);
+          this.showToast(p.name + ' (taille ' + s.v + ') ajouté au panier');
+        },
+        buyNow(p) {
+          if (!this.selSize) { this.sizeErr = true; return; }
+          this.sizeErr = false;
+          this.pushLine(p, this.selSize);
+          this.go('#/checkout');
+        },
+        qty(i, d) { const l = this.cart[i]; l.qty += d; if (l.qty <= 0) this.cart.splice(i, 1); this.cart = [...this.cart]; },
+        removeCart(i) { this.cart.splice(i, 1); this.cart = [...this.cart]; },
+        toggleWish(id) {
+          const on = this.wishlist.includes(id);
+          this.wishlist = on ? this.wishlist.filter(x => x !== id) : [...this.wishlist, id];
+          this.showToast(on ? 'Retiré des favoris' : 'Ajouté aux favoris ♥');
+        },
+        async applyPromo() {
+          const code = this.promoIn.trim().toUpperCase();
+          if (!code) return;
+          try {
+            const d = await (await fetch('/api/promo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })).json();
+            if (d.ok) { this.promoOk = true; this.promoPct = d.percent; this.promoCode = code; }
+            else { this.promoOk = false; this.showToast('Code invalide'); }
+          } catch (e) { this.showToast('Vérification du code impossible'); }
+        },
+        /* Paiement réel : le serveur recalcule les montants, crée la facture
+           PayDunya (Wave / Orange Money) et nous renvoie l'URL de redirection. */
+        async pay() {
+          if (!this.cart.length || this.paying) return;
+          this.paying = true;
+          try {
+            const r = await fetch('/api/pay/create', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                items: this.cart.map(l => ({ id: l.id, size: l.size, qty: l.qty })),
+                promo: this.promoOk ? this.promoCode : '',
+                channel: this.co.pay,
+                customer: { email: this.co.email, tel: this.co.tel, prenom: this.co.prenom, nom: this.co.nom, adresse: this.co.adresse, cp: this.co.cp, ville: this.co.ville, ship: this.co.ship },
+              }),
+            });
+            const d = await r.json();
+            if (d.redirect_url) { window.location.href = d.redirect_url; return; }
+            this.showToast(d.error || 'Paiement refusé — réessaie');
+          } catch (e) {
+            this.showToast('Serveur de paiement injoignable');
+          }
+          this.paying = false;
+        },
+        /* Au retour de la page PayDunya : on demande au serveur (jamais à l'URL)
+           si la commande est réellement payée. */
+        async confirmReturn(ref) {
+          try {
+            const d = await (await fetch('/api/pay/status?ref=' + encodeURIComponent(ref))).json();
+            if (d.paid) {
+              this.orderNo = d.ref + (d.mock ? ' (TEST)' : '');
+              this.orderDone = true; this.cart = []; this.promoOk = false; this.paying = false;
+            } else {
+              this.showToast(d.status === 'pending' ? 'Paiement en cours de confirmation…' : 'Paiement non confirmé');
+            }
+          } catch (e) { this.showToast('Impossible de vérifier le paiement'); }
+        },
+
+        /* ---------- back office ---------- */
+        async adminLogin() {
+          this.adminErr = '';
+          if (location.protocol === 'file:') {
+            this.adminErr = 'Le site est ouvert en fichier local. Lance « node server.js » dans le dossier du site, puis ouvre http://localhost:5173';
+            return;
+          }
+          try {
+            const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: this.adminPass }) });
+            let d = null;
+            try { d = await r.json(); } catch (e) { /* réponse non-JSON : mauvais serveur */ }
+            if (!d) { this.adminErr = 'Ce serveur ne gère pas le back office. Arrête-le puis lance « node server.js »'; return; }
+            if (!d.token) { this.adminErr = d.error || 'Connexion refusée'; return; }
+            this.adminTok = d.token; localStorage.setItem('flex.admintok', d.token);
+            this.adminPass = ''; this.adminTab = 'dash'; this.loadAdmin();
+          } catch (e) {
+            this.adminErr = 'Serveur arrêté. Lance « node server.js » dans le dossier du site, puis recharge la page';
+          }
+        },
+        adminLogout() { this.adminTok = ''; localStorage.removeItem('flex.admintok'); this.editP = null; },
+        async adminFetch(path, opts = {}) {
+          const r = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + this.adminTok, ...(opts.headers || {}) } });
+          if (r.status === 401) { this.adminLogout(); this.showToast('Session expirée — reconnecte-toi'); throw new Error('401'); }
+          return r.json();
+        },
+        async loadAdmin() {
+          try {
+            const d = await this.adminFetch('/api/admin/overview');
+            this.adminOrders = d.orders || []; this.adminSettings = d.settings || null;
+          } catch (e) { /* déconnecté */ }
+        },
+        adminStats() {
+          const paid = this.adminOrders.filter(o => o.status === 'completed');
+          const ca = paid.reduce((n, o) => n + o.total, 0);
+          const top = {};
+          paid.forEach(o => o.items.forEach(l => top[l.name] = (top[l.name] || 0) + l.qty));
+          return {
+            ca, n: paid.length, panier: paid.length ? Math.round(ca / paid.length) : 0,
+            pending: this.adminOrders.filter(o => o.status === 'pending').length,
+            aPreparer: paid.filter(o => o.fulfillment === 'a_preparer').length,
+            top: Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 5),
+          };
+        },
+        async setFulfillment(o, val) {
+          o.fulfillment = val;
+          try {
+            await this.adminFetch('/api/admin/orders', { method: 'PATCH', body: JSON.stringify({ ref: o.ref, fulfillment: val }) });
+            this.showToast('Commande ' + o.ref + ' → ' + this.fulfillLabel(val));
+          } catch (e) {}
+        },
+        fulfillLabel(v) { return v === 'expediee' ? 'Expédiée' : v === 'livree' ? 'Livrée' : 'À préparer'; },
+        statusBadge(s) { return s === 'completed' ? 'Payée' : s === 'pending' ? 'En attente' : 'Annulée'; },
+        fmtDate(iso) { return iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; },
+        editProduct(p) { this.editP = JSON.parse(JSON.stringify(p)); if (!Array.isArray(this.editP.img)) this.editP.img = ['', '']; while (this.editP.img.length < 2) this.editP.img.push(''); },
+        addProduct() {
+          const id = Math.max(0, ...this.products.map(p => p.id)) + 1;
+          this.editP = { id, name: 'Nouveau produit', cat: 'sneakers', tagline: '', price: 50000, old: null, badge: null, rating: 4.8, nrev: 0, colors: ['noir'], sizes: [40,41,42,43,44,45].map(v => ({ v, stock: 8 })), desc: '', img: ['', ''] };
+        },
+        applySizesPreset() {
+          this.editP.sizes = (this.editP.cat === 'vetements' ? ['XS','S','M','L','XL'] : [40,41,42,43,44,45]).map(v => ({ v, stock: 8 }));
+        },
+        async saveProduct() {
+          const p = JSON.parse(JSON.stringify(this.editP));
+          p.colors = (Array.isArray(p.colors) ? p.colors : String(p.colors).split(',')).map(c => String(c).trim().toLowerCase()).filter(Boolean);
+          p.img = p.img.filter(Boolean);
+          if (!p.name.trim()) { this.showToast('Donne un nom au produit'); return; }
+          if (!p.img.length) { this.showToast('Ajoute au moins une photo'); return; }
+          if (p.img.length === 1) p.img.push(p.img[0]);
+          const i = this.products.findIndex(x => x.id === p.id);
+          const next = [...this.products];
+          if (i >= 0) next[i] = p; else next.push(p);
+          await this.pushProducts(next, 'Produit enregistré — en ligne pour tous les visiteurs');
+          this.editP = null;
+        },
+        async delProduct(id) {
+          if (!confirm('Supprimer définitivement ce produit ?')) return;
+          await this.pushProducts(this.products.filter(p => p.id !== id), 'Produit supprimé');
+          this.editP = null;
+        },
+        async pushProducts(next, msg) {
+          this.savingAdmin = true;
+          try {
+            const d = await this.adminFetch('/api/admin/products', { method: 'PUT', body: JSON.stringify({ products: next }) });
+            if (d.ok) { this.products = next; this.showToast(msg); }
+            else this.showToast(d.error || "Échec de l'enregistrement");
+          } catch (e) {}
+          this.savingAdmin = false;
+        },
+        uploadImg(ev, idx) {
+          const file = ev.target.files[0];
+          if (!file) return;
+          const rd = new FileReader();
+          rd.onload = async () => {
+            try {
+              const d = await this.adminFetch('/api/admin/upload', { method: 'POST', body: JSON.stringify({ data: rd.result }) });
+              if (d.url) { this.editP.img[idx] = d.url; this.editP.img = [...this.editP.img]; this.showToast('Photo en ligne — visible par tous les visiteurs'); }
+              else this.showToast(d.error || 'Envoi impossible');
+            } catch (e) {}
+          };
+          rd.readAsDataURL(file);
+          ev.target.value = '';
+        },
+        async saveSettings() {
+          this.savingAdmin = true;
+          try {
+            const d = await this.adminFetch('/api/admin/settings', { method: 'PUT', body: JSON.stringify(this.adminSettings) });
+            if (d.ok) {
+              this.freeShip = this.adminSettings.freeShip; this.shipExpress = this.adminSettings.shipExpress;
+              this.annonces = this.adminSettings.annonces; this.showToast('Réglages enregistrés');
+            }
+          } catch (e) {}
+          this.savingAdmin = false;
+        },
+        addPromoCode() {
+          const c = this.newPromo.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+          if (!c || !this.newPromo.pct) return;
+          this.adminSettings.promos[c] = Math.min(90, Math.max(1, parseInt(this.newPromo.pct, 10)));
+          this.newPromo = { code: '', pct: 10 };
+        },
+        delPromoCode(c) { delete this.adminSettings.promos[c]; this.adminSettings = JSON.parse(JSON.stringify(this.adminSettings)); },
+
+        /* ---------- UI ---------- */
+        fmt(v) { return Number(v).toLocaleString('fr-FR', { style: 'currency', currency: 'XOF', maximumFractionDigits: 0 }); },
+        showToast(m) { this.toast = m; clearTimeout(this.toastT); this.toastT = setTimeout(() => this.toast = '', 2200); },
+        persistTheme() { localStorage.setItem('flex.dark', this.dark ? '1' : '0'); },
+        recoSize() {
+          const t = [[25, 39], [25.6, 40], [26.3, 41], [27, 42], [27.6, 43], [28.3, 44], [29, 45], [29.6, 46]];
+          const hit = t.find(r => this.footCm <= r[0]);
+          return hit ? 'EU ' + hit[1] : 'EU 46+';
+        },
+        zoomMove(e) {
+          const r = e.currentTarget.getBoundingClientRect();
+          this.$refs.zoomImg.style.transformOrigin = ((e.clientX - r.left) / r.width * 100) + '% ' + ((e.clientY - r.top) / r.height * 100) + '%';
+        },
+        zoomReset() { if (this.$refs.zoomImg) this.$refs.zoomImg.style.transformOrigin = 'center'; },
+
+        /* ---------- carte produit (réutilisée partout) ---------- */
+        cardHtml(p, plp = false) {
+          const wish = `<button @click.stop="toggleWish(${p.id})" :aria-label="wishlist.includes(${p.id})?'Retirer des favoris':'Ajouter aux favoris'"
+            class="absolute top-3 right-3 w-9 h-9 rounded-full bg-bone/85 dark:bg-onyx/70 backdrop-blur flex items-center justify-center transition active:scale-90"
+            :class="wishlist.includes(${p.id}) && 'text-solar'">
+            <svg class="w-4.5 h-4.5 w-[18px] h-[18px]" :fill="wishlist.includes(${p.id})?'currentColor':'none'" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 2-3 2-4.5A4.5 4.5 0 0 0 16.5 5c-1.7 0-3.2.8-4.5 2.5C10.7 5.8 9.2 5 7.5 5A4.5 4.5 0 0 0 3 9.5C3 11 3.5 12.5 5 14l7 7Z"/></svg></button>`;
+          const cmp = plp ? `<button @click.stop="toggleCompare(${p.id})" title="Comparer" aria-label="Comparer ${p.name}"
+            class="absolute top-3 left-3 w-9 h-9 rounded-full backdrop-blur flex items-center justify-center text-xs font-bold transition active:scale-90"
+            :class="compare.includes(${p.id}) ? 'bg-solar text-white' : 'bg-bone/85 dark:bg-onyx/70'">⇄</button>` : '';
+          const badge = p.badge ? `<span class="absolute bottom-3 left-3 text-[10px] font-semibold px-2.5 py-1 rounded-full ${p.old ? 'bg-solar text-white' : 'bg-onyx text-bone dark:bg-bone dark:text-onyx'}">${p.badge}</span>` : '';
+          return `<div class="pcard group relative rounded-2xl border border-onyx/10 dark:border-bone/10 bg-white dark:bg-graphite overflow-hidden">
+            <a href="#/produit/${p.id}" class="block relative aspect-square overflow-hidden bg-stone2 dark:bg-carbon">
+              <img src="${p.img[0]}" alt="${p.name}" loading="lazy" class="absolute inset-0 w-full h-full object-cover">
+              <img src="${p.img[1]}" alt="" loading="lazy" class="card-img-b absolute inset-0 w-full h-full object-cover">
+              ${badge}
+              <span class="qadd absolute bottom-0 inset-x-0 p-2"><span @click.prevent.stop="quickAdd(prodById(${p.id}))" role="button" tabindex="0"
+                class="block text-center w-full bg-onyx/90 text-bone backdrop-blur text-xs font-semibold py-2.5 rounded-full hover:bg-solar transition cursor-pointer">+ Ajout rapide</span></span>
+            </a>
+            ${wish}${cmp}
+            <div class="p-3.5">
+              <div class="flex items-start justify-between gap-2">
+                <a href="#/produit/${p.id}" class="text-sm font-medium leading-tight hover:text-solar transition">${p.name}</a>
+                <span class="text-[11px] text-solar shrink-0">★ ${p.rating}</span>
+              </div>
+              <p class="text-xs text-onyx/45 dark:text-bone/45 mt-0.5">${p.tagline}</p>
+              <p class="mt-1.5 text-sm"><span class="font-display font-bold">${this.fmt(p.price)}</span>
+                ${p.old ? `<span class="text-onyx/35 dark:text-bone/35 line-through text-xs ml-1.5">${this.fmt(p.old)}</span>` : ''}</p>
+            </div>
+          </div>`;
+        },
+      };
+    }
+
+    /* Apparitions au scroll */
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
+    function observeReveals() { document.querySelectorAll('.reveal:not(.in)').forEach(el => io.observe(el)); }
+    document.addEventListener('alpine:initialized', observeReveals);
+  </script>
+</body>
+</html>
